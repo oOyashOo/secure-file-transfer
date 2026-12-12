@@ -32,6 +32,9 @@ public class FileShare {
     @Column(nullable = false)
     private boolean revoked = false;
 
+    @Column(nullable = true)
+    private LocalDateTime expiresAt;
+
     @PrePersist
     protected void onCreate() {
         sharedAt = LocalDateTime.now();
@@ -75,6 +78,19 @@ public class FileShare {
 
     public void setRevoked(boolean revoked) {
         this.revoked = revoked;
+    }
+
+    public LocalDateTime getExpiresAt() {
+        return expiresAt;
+    }
+
+    public void setExpiresAt(LocalDateTime expiresAt) {
+        this.expiresAt = expiresAt;
+    }
+
+    @Transient
+    public boolean isExpired() {
+        return expiresAt != null && !expiresAt.isAfter(LocalDateTime.now());
     }
 }
 

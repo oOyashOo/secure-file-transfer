@@ -31,12 +31,17 @@
                 <a href="#shared-by-me" class="nav-link" data-view="shared-by-me"><span class="nav-icon">⇧</span>Shared
                     By Me</a>
                 <a href="#upload" class="nav-link" data-view="upload"><span class="nav-icon">＋</span>Upload Files</a>
+                <a href="/friends.html" class="nav-link">
+                    <span class="nav-icon">♧</span>Friends
+                </a>
             </nav>
 
             <div class="sidebar-label security-label">SECURITY</div>
             <nav class="side-nav">
                 <a href="#security" class="nav-link" data-view="security"><span class="nav-icon">◇</span>Encryption
                     Security</a>
+                <a href="#activity-log" class="nav-link" data-view="activity-log"><span
+                        class="nav-icon">☰</span>Activity Log</a>
             </nav>
 
             <div class="sidebar-bottom">
@@ -59,7 +64,41 @@
                     <h1 id="pageTitle">Dashboard</h1>
                     <p id="pageSubtitle">Your secure file activity at a glance.</p>
                 </div>
-                <div class="topbar-status"><span class="status-pulse"></span> Secure environment</div>
+
+                <div class="topbar-actions">
+                    <div class="notification-container">
+                        <button class="notification-button" id="notificationButton" type="button"
+                            aria-label="Notifications">
+                            <span class="notification-bell">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24"
+                                    fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                                    stroke-linejoin="round">
+                                    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+                                    <path d="M10 21h4" />
+                                </svg>
+                            </span>
+                            <span class="notification-count" id="notificationCount" hidden>0</span>
+                        </button>
+
+                        <div class="notification-panel" id="notificationPanel" hidden>
+                            <div class="notification-header">
+                                <h3>Notifications</h3>
+                                <button type="button" id="markAllReadButton">
+                                    Mark all read
+                                </button>
+                            </div>
+
+                            <div class="notification-list" id="notificationList">
+                                <p class="notification-empty">Loading notifications...</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="topbar-status">
+                        <span class="status-pulse"></span> Secure environment
+                    </div>
+                </div>
+
             </header>
 
             <section class="view-section active-view" id="dashboard" data-title="Dashboard"
@@ -107,6 +146,47 @@
                         </div><strong>AES-256</strong>
                         <p>GCM authenticated encryption</p>
                     </article>
+                </div>
+
+                <div class="content-card analytics-card" id="storageAnalyticsCard">
+                    <div class="analytics-header">
+                        <div>
+                            <span class="panel-kicker">STORAGE ANALYTICS</span>
+                            <h3>Vault capacity &amp; breakdown</h3>
+                        </div>
+                        <div class="analytics-quota-label" id="analyticsQuotaLabel">
+                            Loading storage metrics...
+                        </div>
+                    </div>
+
+                    <div class="storage-progress-track" aria-label="Storage usage">
+                        <div class="storage-progress-fill" id="storageProgressFill"></div>
+                    </div>
+
+                    <div class="analytics-metrics-row">
+                        <div class="analytics-metric">
+                            <span>Total Storage Used</span>
+                            <strong id="analyticsUsedStorage">—</strong>
+                        </div>
+                        <div class="analytics-metric">
+                            <span>Available Storage</span>
+                            <strong id="analyticsAvailableStorage">—</strong>
+                        </div>
+                        <div class="analytics-metric">
+                            <span>Encrypted Files</span>
+                            <strong id="analyticsEncryptedCount">—</strong>
+                        </div>
+                        <div class="analytics-metric">
+                            <span>Shared Files</span>
+                            <strong id="analyticsSharedCount">—</strong>
+                        </div>
+                    </div>
+
+                    <div class="analytics-breakdown-grid" id="analyticsBreakdownGrid">
+                        <div class="breakdown-item">
+                            <div class="breakdown-item-top"><span>Loading...</span></div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="dashboard-bottom-grid">
@@ -190,12 +270,13 @@
                                     <th>SIZE</th>
                                     <th>SHARED BY</th>
                                     <th>SHARED AT</th>
+                                    <th>EXPIRES</th>
                                     <th>ACTIONS</th>
                                 </tr>
                             </thead>
                             <tbody id="sharedWithMeTableBody">
                                 <tr>
-                                    <td colspan="6" class="empty-files">Loading shared files...</td>
+                                    <td colspan="7" class="empty-files">Loading shared files...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -223,12 +304,13 @@
                                     <th>SIZE</th>
                                     <th>SHARED WITH</th>
                                     <th>SHARED AT</th>
+                                    <th>EXPIRES</th>
                                     <th>ACTIONS</th>
                                 </tr>
                             </thead>
                             <tbody id="sharedByMeTableBody">
                                 <tr>
-                                    <td colspan="6" class="empty-files">Loading shared files...</td>
+                                    <td colspan="7" class="empty-files">Loading shared files...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -268,6 +350,18 @@
                                 placeholder="e.g. 12" min="1" required>
                             <label for="recipientEmail">Recipient email</label><input type="email" id="recipientEmail"
                                 placeholder="name@example.com" required>
+                            <label for="shareExpiryPreset">Share expiration</label>
+                            <select id="shareExpiryPreset">
+                                <option value="NONE">No expiry (until revoked)</option>
+                                <option value="1H">1 hour</option>
+                                <option value="24H">24 hours</option>
+                                <option value="7D">7 days</option>
+                                <option value="CUSTOM">Custom date &amp; time</option>
+                            </select>
+                            <div id="customExpiryGroup" hidden>
+                                <label for="shareCustomExpiry">Custom expiry date &amp; time</label>
+                                <input type="datetime-local" id="shareCustomExpiry">
+                            </div>
                             <button type="submit" class="button button-primary">Share securely <span>↗</span></button>
                         </form>
                         <p class="message" id="shareFileMessage"></p>
@@ -302,9 +396,112 @@
                         <p>A unique nonce is used for each encryption operation.</p>
                     </article>
                 </div>
+                <div class="content-card twofa-card" id="twoFactorCard">
+                    <div class="twofa-header">
+                        <div>
+                            <span class="panel-kicker">ACCOUNT PROTECTION</span>
+                            <h3>Two-Factor Authentication (TOTP)</h3>
+                            <p class="section-description">Require a 6-digit authenticator OTP code in addition to your password when signing in.</p>
+                        </div>
+                        <span class="status-pill failed" id="twoFaStatusBadge">Disabled</span>
+                    </div>
+
+                    <div id="twoFaDisabledPane" style="margin-top:16px;">
+                        <button type="button" class="button button-primary" id="startTwoFaSetupBtn">Enable Two-Factor Authentication ↗</button>
+
+                        <div class="twofa-setup-box" id="twoFaSetupBox" hidden>
+                            <p style="margin:0 0 8px;color:#b8cbbd;font-size:12px;">
+                                Add this setup key to Google Authenticator, Authy, or Microsoft Authenticator, then enter the 6-digit code below to activate:
+                            </p>
+                            <div class="secret-pill-row">
+                                <code class="secret-code" id="twoFaSecretText">—</code>
+                                <button type="button" class="button button-secondary" id="copyTwoFaSecretBtn">Copy Key</button>
+                            </div>
+                            <p style="margin:0;color:var(--muted);font-size:11px;overflow-wrap:anywhere;">
+                                Setup URI: <span id="twoFaOtpUriText"></span>
+                            </p>
+                            <form id="enableTwoFaForm" class="twofa-inline-form">
+                                <div class="field">
+                                    <label for="enableTwoFaOtp">Verification OTP (6 digits)</label>
+                                    <input type="text" id="enableTwoFaOtp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="123456" required>
+                                </div>
+                                <button type="submit" class="button button-primary">Verify &amp; Activate 2FA</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div id="twoFaEnabledPane" style="margin-top:16px;" hidden>
+                        <p style="margin:0 0 10px;color:var(--green-soft);font-size:12px;">
+                            Two-factor authentication is active on your account.
+                        </p>
+                        <form id="disableTwoFaForm" class="twofa-inline-form">
+                            <div class="field">
+                                <label for="disableTwoFaPassword">Current Password</label>
+                                <input type="password" id="disableTwoFaPassword" placeholder="Enter password" required>
+                            </div>
+                            <div class="field">
+                                <label for="disableTwoFaOtp">Current 6-digit OTP</label>
+                                <input type="text" id="disableTwoFaOtp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="123456" required>
+                            </div>
+                            <button type="submit" class="button button-secondary">Disable 2FA</button>
+                        </form>
+                    </div>
+                    <p class="message" id="twoFaMessage" style="margin-top:12px;"></p>
+                </div>
+
                 <div class="content-card security-note"><b>Project security note</b>
                     <p>This is an academic prototype. Production deployment requires secure key management, HTTPS, CSRF
                         protection and operational hardening.</p>
+                </div>
+            </section>
+
+            <section class="view-section" id="activity-log" data-title="Security Activity Log"
+                data-subtitle="Audit trail of logins, uploads, downloads, shares, revokes and deletions.">
+                <div class="content-card">
+                    <div class="section-toolbar">
+                        <div>
+                            <span class="panel-kicker">AUDIT TRAIL</span>
+                            <h2>Security Activity Log</h2>
+                            <p class="section-description">Recent authentication and file operations on your account.</p>
+                        </div>
+                        <div class="toolbar-controls">
+                            <select id="activityFilter" class="filter-select" aria-label="Filter activity log">
+                                <option value="ALL">All activities</option>
+                                <option value="LOGIN_SUCCESS">Login Success</option>
+                                <option value="LOGIN_FAILED">Login Failed</option>
+                                <option value="LOGOUT">Logout</option>
+                                <option value="FILE_UPLOAD">File Upload</option>
+                                <option value="FILE_DOWNLOAD">File Download</option>
+                                <option value="FILE_PREVIEW">File Preview</option>
+                                <option value="FILE_SHARE">File Share</option>
+                                <option value="SHARE_REVOKE">Share Revoke</option>
+                                <option value="FILE_DELETE">File Delete</option>
+                                <option value="TWO_FA_ENABLED">2FA Enabled</option>
+                                <option value="TWO_FA_DISABLED">2FA Disabled</option>
+                                <option value="TWO_FA_VERIFIED">2FA Verified</option>
+                            </select>
+                            <button type="button" class="button button-secondary" id="refreshActivityButton"
+                                onclick="loadActivityLogs()">↻ &nbsp; Refresh</button>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>TIME</th>
+                                    <th>ACTION</th>
+                                    <th>DETAILS</th>
+                                    <th>STATUS</th>
+                                    <th>IP ADDRESS</th>
+                                </tr>
+                            </thead>
+                            <tbody id="activityLogTableBody">
+                                <tr>
+                                    <td colspan="5" class="empty-files">Loading security activity...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </section>
 
@@ -312,10 +509,189 @@
         </main>
     </div>
 
+    <div class="preview-modal-backdrop" id="previewModal" hidden>
+        <div class="preview-modal" role="dialog" aria-modal="true" aria-labelledby="previewModalFilename">
+            <div class="preview-modal-header">
+                <div class="preview-modal-title">
+                    <h3 id="previewModalFilename">File Preview</h3>
+                    <span id="previewModalMeta">Decrypting securely...</span>
+                </div>
+                <div class="preview-modal-actions">
+                    <button type="button" class="button button-secondary" id="previewDownloadBtn">Download</button>
+                    <button type="button" class="button button-secondary" id="previewCloseBtn">Close</button>
+                </div>
+            </div>
+            <div class="preview-modal-body" id="previewModalBody">
+                <p class="preview-status-msg">Loading preview...</p>
+            </div>
+        </div>
+    </div>
+
     <script>
 
 
 
+
+        // ===== File Preview Helpers =====
+        const PREVIEW_IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp"]);
+        const PREVIEW_TEXT_EXTS = new Set([
+            "txt", "md", "json", "csv", "log", "xml", "yaml", "yml",
+            "java", "py", "js", "ts", "css", "html", "sql", "properties", "sh", "bat"
+        ]);
+        let currentPreviewObjectUrl = null;
+
+        function getFileExtension(filename) {
+            const name = String(filename || "").trim();
+            const dot = name.lastIndexOf(".");
+            return dot !== -1 && dot < name.length - 1 ? name.slice(dot + 1).toLowerCase() : "";
+        }
+
+        function resolvePreviewKind(contentType, filename) {
+            const ct = String(contentType || "").split(";")[0].trim().toLowerCase();
+            const ext = getFileExtension(filename);
+
+            if (ct === "application/pdf" || ext === "pdf") return "pdf";
+            if (ct.startsWith("image/") && ct !== "image/svg+xml") return "image";
+            if (PREVIEW_IMAGE_EXTS.has(ext)) return "image";
+            if (ct.startsWith("text/") ||
+                ct === "application/json" ||
+                ct === "application/xml" ||
+                ct === "application/javascript" ||
+                PREVIEW_TEXT_EXTS.has(ext)) {
+                return "text";
+            }
+            return null;
+        }
+
+        function isPreviewableFile(contentType, filename) {
+            return resolvePreviewKind(contentType, filename) !== null;
+        }
+
+        function closeFilePreview() {
+            const modal = document.getElementById("previewModal");
+            const body = document.getElementById("previewModalBody");
+            if (modal) modal.hidden = true;
+            if (body) body.replaceChildren();
+            if (currentPreviewObjectUrl) {
+                URL.revokeObjectURL(currentPreviewObjectUrl);
+                currentPreviewObjectUrl = null;
+            }
+        }
+
+        function openSharedPreview(shareId, encodedName, encodedType) {
+            openFilePreview({
+                previewUrl: `/api/files/shares/${encodeURIComponent(shareId)}/preview`,
+                filename: decodeURIComponent(encodedName || "Shared File"),
+                contentType: decodeURIComponent(encodedType || ""),
+                onDownload: () => downloadSharedFile(shareId)
+            });
+        }
+
+        async function openFilePreview({ previewUrl, filename, contentType, onDownload }) {
+            const modal = document.getElementById("previewModal");
+            const body = document.getElementById("previewModalBody");
+            const titleEl = document.getElementById("previewModalFilename");
+            const metaEl = document.getElementById("previewModalMeta");
+            const dlBtn = document.getElementById("previewDownloadBtn");
+
+            if (!modal || !body) return;
+
+            if (currentPreviewObjectUrl) {
+                URL.revokeObjectURL(currentPreviewObjectUrl);
+                currentPreviewObjectUrl = null;
+            }
+
+            titleEl.textContent = filename || "File Preview";
+            metaEl.textContent = "Decrypting and verifying integrity...";
+            body.innerHTML = '<p class="preview-status-msg">Decrypting file for preview...</p>';
+            modal.hidden = false;
+
+            dlBtn.onclick = () => {
+                if (typeof onDownload === "function") onDownload();
+            };
+
+            try {
+                const response = await fetch(previewUrl, { credentials: "same-origin" });
+
+                if (response.status === 401 || response.status === 403) {
+                    closeFilePreview();
+                    window.location.href = "/login.html";
+                    return;
+                }
+
+                if (response.status === 415) {
+                    metaEl.textContent = contentType || "Unsupported format";
+                    body.innerHTML = '<p class="preview-status-msg">Inline preview is supported for PDF, images, and text files. Use Download instead.</p>';
+                    return;
+                }
+
+                if (response.status === 413) {
+                    metaEl.textContent = "File too large";
+                    body.innerHTML = '<p class="preview-status-msg">This file exceeds the 25 MB inline preview limit. Please download it instead.</p>';
+                    return;
+                }
+
+                if (!response.ok) {
+                    throw new Error("Preview failed (HTTP " + response.status + ").");
+                }
+
+                const serverType = response.headers.get("Content-Type") || contentType || "";
+                const kind = resolvePreviewKind(serverType, filename);
+
+                body.replaceChildren();
+
+                if (kind === "text") {
+                    const text = await response.text();
+                    metaEl.textContent = `Text preview · ${text.length.toLocaleString()} chars`;
+                    const pre = document.createElement("pre");
+                    pre.textContent = text;
+                    body.appendChild(pre);
+                } else {
+                    const blob = await response.blob();
+                    currentPreviewObjectUrl = URL.createObjectURL(blob);
+
+                    if (kind === "pdf") {
+                        metaEl.textContent = `PDF document · ${(blob.size / 1024).toFixed(1)} KB`;
+                        const iframe = document.createElement("iframe");
+                        iframe.src = currentPreviewObjectUrl;
+                        iframe.title = filename || "PDF Preview";
+                        body.appendChild(iframe);
+                    } else if (kind === "image") {
+                        metaEl.textContent = `Image · ${(blob.size / 1024).toFixed(1)} KB`;
+                        const img = document.createElement("img");
+                        img.src = currentPreviewObjectUrl;
+                        img.alt = filename || "Image Preview";
+                        body.appendChild(img);
+                    } else {
+                        metaEl.textContent = serverType || "Preview unavailable";
+                        body.innerHTML = '<p class="preview-status-msg">Preview unavailable for this file type. Use Download instead.</p>';
+                    }
+                }
+            } catch (error) {
+                metaEl.textContent = "Preview error";
+                body.innerHTML = '';
+                const msg = document.createElement("p");
+                msg.className = "preview-status-msg";
+                msg.textContent = error.message || "Unable to preview file.";
+                body.appendChild(msg);
+            }
+        }
+
+        (function initPreviewModal() {
+            const modal = document.getElementById("previewModal");
+            const closeBtn = document.getElementById("previewCloseBtn");
+            if (closeBtn) closeBtn.addEventListener("click", closeFilePreview);
+            if (modal) {
+                modal.addEventListener("click", event => {
+                    if (event.target === modal) closeFilePreview();
+                });
+            }
+            document.addEventListener("keydown", event => {
+                if (event.key === "Escape" && modal && !modal.hidden) {
+                    closeFilePreview();
+                }
+            });
+        })();
 
         // Download an owned file by its database ID.
         async function downloadMyFile(fileId, originalFilename, button) {
@@ -444,6 +820,22 @@
 
                     const actionCell = document.createElement("td");
 
+                    // Preview button for supported files (PDF, images, text)
+                    if (isPreviewableFile(file.contentType, file.originalFilename)) {
+                        const previewButton = document.createElement("button");
+                        previewButton.type = "button";
+                        previewButton.textContent = "Preview";
+                        previewButton.addEventListener("click", () => {
+                            openFilePreview({
+                                previewUrl: `/api/files/${encodeURIComponent(file.id)}/preview`,
+                                filename: file.originalFilename,
+                                contentType: file.contentType,
+                                onDownload: () => downloadMyFile(file.id, file.originalFilename, previewButton)
+                            });
+                        });
+                        actionCell.appendChild(previewButton);
+                    }
+
                     // Download button
                     const downloadButton = document.createElement("button");
                     downloadButton.type = "button";
@@ -458,6 +850,16 @@
                         );
                     });
 
+                    // Share shortcut button
+                    const shareButton = document.createElement("button");
+                    shareButton.type = "button";
+                    shareButton.textContent = "Share";
+                    shareButton.addEventListener("click", () => {
+                        const shareInput = document.getElementById("shareFileId");
+                        if (shareInput) shareInput.value = file.id;
+                        location.hash = "#upload";
+                    });
+
                     // Delete button
                     const deleteButton = document.createElement("button");
                     deleteButton.type = "button";
@@ -468,7 +870,7 @@
                         deleteMyFile(file.id, file.originalFilename, deleteButton);
                     });
 
-                    actionCell.append(downloadButton, deleteButton);
+                    actionCell.append(downloadButton, shareButton, deleteButton);
 
                     row.append(
                         idCell,
@@ -535,6 +937,8 @@
                 await loadMyFiles();
                 await loadSharedByMe();
                 await loadSharedWithMe();
+                await loadStorageAnalytics();
+                await loadStorageAnalytics();
 
             } catch (error) {
                 alert(error.message);
@@ -614,6 +1018,7 @@
                     await loadMyFiles();
                     await loadSharedByMe();
                     await loadSharedWithMe();
+                    await loadStorageAnalytics();
 
 
                 } catch (error) {
@@ -642,12 +1047,24 @@
             });
         }
 
+        function formatExpiryBadge(expiresAt, expired) {
+            if (!expiresAt) {
+                return '<span class="expiry-badge never">Never</span>';
+            }
+            const date = new Date(expiresAt);
+            const label = Number.isNaN(date.getTime()) ? escapeHtml(expiresAt) : escapeHtml(date.toLocaleString());
+            if (expired || (!Number.isNaN(date.getTime()) && date.getTime() <= Date.now())) {
+                return `<span class="expiry-badge expired">Expired (${label})</span>`;
+            }
+            return `<span class="expiry-badge">${label}</span>`;
+        }
+
         async function loadSharedWithMe() {
             const tableBody = document.getElementById("sharedWithMeTableBody");
             const message = document.getElementById("sharedWithMeMessage");
 
             tableBody.innerHTML = `
-        <tr><td colspan="6">Loading shared files...</td></tr>
+        <tr><td colspan="7">Loading shared files...</td></tr>
     `;
 
             try {
@@ -655,7 +1072,7 @@
 
                 if (response.status === 401 || response.status === 403) {
                     tableBody.innerHTML = `
-                <tr><td colspan="6">Please login again.</td></tr>
+                <tr><td colspan="7">Please login again.</td></tr>
             `;
                     return;
                 }
@@ -675,7 +1092,7 @@
 
                 if (files.length === 0) {
                     tableBody.innerHTML = `
-                <tr><td colspan="6">No files shared with you yet.</td></tr>
+                <tr><td colspan="7">No files shared with you yet.</td></tr>
             `;
                     return;
                 }
@@ -691,7 +1108,11 @@
                 <td>${size}</td>
                 <td>${escapeHtml(file.senderUsername)}</td>
                 <td>${new Date(file.sharedAt).toLocaleString()}</td>
+                <td>${formatExpiryBadge(file.expiresAt, file.expired)}</td>
                 <td>
+                    ${isPreviewableFile(file.contentType, file.fileName)
+                        ? `<button type="button" onclick="openSharedPreview(${Number(file.shareId)}, '${encodeURIComponent(file.fileName || "")}', '${encodeURIComponent(file.contentType || "")}')">Preview</button>`
+                        : ""}
                     <button type="button"
                         onclick="downloadSharedFile(${file.shareId})">
                         Download
@@ -704,7 +1125,7 @@
 
             } catch (error) {
                 tableBody.innerHTML = `
-            <tr><td colspan="6">Unable to load shared files.</td></tr>
+            <tr><td colspan="7">Unable to load shared files.</td></tr>
         `;
                 console.error(error);
             }
@@ -716,7 +1137,7 @@
             const message = document.getElementById("sharedByMeMessage");
 
             tableBody.innerHTML = `
-        <tr><td colspan="6">Loading shared files...</td></tr>
+        <tr><td colspan="7">Loading shared files...</td></tr>
     `;
 
             try {
@@ -727,7 +1148,7 @@
 
                 if (response.status === 401 || response.status === 403) {
                     tableBody.innerHTML = `
-                <tr><td colspan="6">Please login again.</td></tr>
+                <tr><td colspan="7">Please login again.</td></tr>
             `;
                     return;
                 }
@@ -738,10 +1159,12 @@
 
                 const files = await response.json();
 
-                // The outgoing-share count must come from /api/shares/sent.
+                // The outgoing-share count must come from active (non-expired) shares.
                 const sentCount = document.getElementById("dashboardSentCount");
                 if (sentCount) {
-                    sentCount.textContent = Array.isArray(files) ? files.length : 0;
+                    sentCount.textContent = Array.isArray(files)
+                        ? files.filter(f => !f.expired).length
+                        : 0;
                 }
 
                 tableBody.innerHTML = "";
@@ -749,7 +1172,7 @@
                 if (files.length === 0) {
                     tableBody.innerHTML = `
                 <tr>
-                    <td colspan="6">You haven't shared any files yet.</td>
+                    <td colspan="7">You haven't shared any files yet.</td>
                 </tr>
             `;
                     return;
@@ -766,6 +1189,7 @@
                 <td>${size}</td>
                 <td>${escapeHtml(file.recipientUsername)}</td>
                 <td>${new Date(file.sharedAt).toLocaleString()}</td>
+                <td>${formatExpiryBadge(file.expiresAt, file.expired)}</td>
                 <td>
     <button
         type="button"
@@ -782,19 +1206,37 @@
             } catch (error) {
                 tableBody.innerHTML = `
             <tr>
-                <td colspan="6">Unable to load sent files.</td>
+                <td colspan="7">Unable to load sent files.</td>
             </tr>
         `;
                 console.error(error);
             }
         }
 
+        const shareExpiryPresetEl = document.getElementById("shareExpiryPreset");
+        const customExpiryGroupEl = document.getElementById("customExpiryGroup");
+        const shareCustomExpiryEl = document.getElementById("shareCustomExpiry");
+
+        if (shareExpiryPresetEl && customExpiryGroupEl && shareCustomExpiryEl) {
+            shareExpiryPresetEl.addEventListener("change", () => {
+                const isCustom = shareExpiryPresetEl.value === "CUSTOM";
+                customExpiryGroupEl.hidden = !isCustom;
+                shareCustomExpiryEl.required = isCustom;
+                if (isCustom) {
+                    const now = new Date(Date.now() + 60000);
+                    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+                    shareCustomExpiryEl.min = now.toISOString().slice(0, 16);
+                }
+            });
+        }
 
         document.getElementById("shareFileForm").addEventListener("submit", async function (event) {
             event.preventDefault();
 
             const fileId = document.getElementById("shareFileId").value;
             const recipientEmail = document.getElementById("recipientEmail").value.trim();
+            const expiryPreset = shareExpiryPresetEl ? shareExpiryPresetEl.value : "NONE";
+            const customExpiry = shareCustomExpiryEl ? shareCustomExpiryEl.value : "";
             const message = document.getElementById("shareFileMessage");
             const button = this.querySelector("button[type='submit']");
 
@@ -803,8 +1245,15 @@
             button.textContent = "Sharing...";
 
             try {
+                const params = new URLSearchParams();
+                params.set("recipientEmail", recipientEmail);
+                params.set("expiryPreset", expiryPreset);
+                if (expiryPreset === "CUSTOM" && customExpiry) {
+                    params.set("expiresAt", customExpiry);
+                }
+
                 const response = await fetch(
-                    `/api/shares/${encodeURIComponent(fileId)}?recipientEmail=${encodeURIComponent(recipientEmail)}`,
+                    `/api/shares/${encodeURIComponent(fileId)}?${params.toString()}`,
                     {
                         method: "POST",
                         credentials: "same-origin"
@@ -819,23 +1268,33 @@
                 }
 
                 if (!response.ok) {
-                    throw new Error(result || "Unable to share file.");
+                    let errorMessage = result || "Unable to share file.";
+                    try {
+                        const parsed = JSON.parse(result);
+                        errorMessage = parsed.message || parsed.reason || parsed.detail || errorMessage;
+                    } catch (_) {}
+                    throw new Error(errorMessage);
                 }
 
                 message.textContent = "File shared successfully!";
                 message.style.color = "#22c55e";
 
                 this.reset();
+                if (customExpiryGroupEl && shareCustomExpiryEl) {
+                    customExpiryGroupEl.hidden = true;
+                    shareCustomExpiryEl.required = false;
+                }
 
                 // Refresh outgoing shares and the Dashboard counter immediately.
                 await loadSharedByMe();
+                await loadStorageAnalytics();
 
             } catch (error) {
                 message.textContent = error.message;
                 message.style.color = "#ef4444";
             } finally {
                 button.disabled = false;
-                button.textContent = "Share File";
+                button.textContent = "Share securely ↗";
             }
         });
 
@@ -927,6 +1386,7 @@
 
                 await loadSharedByMe();
                 await loadSharedWithMe();
+                await loadStorageAnalytics();
 
                 alert("Access revoked successfully!");
 
@@ -982,10 +1442,271 @@
             }
         }
 
+        async function loadActivityLogs() {
+            const tableBody = document.getElementById("activityLogTableBody");
+            const filterEl = document.getElementById("activityFilter");
+            if (!tableBody) return;
+
+            const action = filterEl ? filterEl.value : "ALL";
+            tableBody.innerHTML = '<tr><td colspan="5" class="empty-files">Loading security activity...</td></tr>';
+
+            try {
+                const url = action && action !== "ALL"
+                    ? `/api/security/logs?action=${encodeURIComponent(action)}`
+                    : "/api/security/logs";
+                const response = await fetch(url, {
+                    credentials: "same-origin",
+                    cache: "no-store"
+                });
+
+                if (response.status === 401 || response.status === 403) {
+                    window.location.href = "/login.html";
+                    return;
+                }
+
+                if (!response.ok) {
+                    throw new Error("Failed to load security logs.");
+                }
+
+                const logs = await response.json();
+                tableBody.replaceChildren();
+
+                if (!Array.isArray(logs) || logs.length === 0) {
+                    const row = document.createElement("tr");
+                    const cell = document.createElement("td");
+                    cell.colSpan = 5;
+                    cell.className = "empty-files";
+                    cell.textContent = "No activity recorded yet.";
+                    row.appendChild(cell);
+                    tableBody.appendChild(row);
+                    return;
+                }
+
+                logs.forEach(entry => {
+                    const row = document.createElement("tr");
+
+                    const timeCell = document.createElement("td");
+                    const d = entry.createdAt ? new Date(entry.createdAt) : null;
+                    timeCell.textContent = d && !Number.isNaN(d.getTime()) ? d.toLocaleString() : "—";
+
+                    const actionCell = document.createElement("td");
+                    const actionBadge = document.createElement("span");
+                    actionBadge.className = "action-badge";
+                    actionBadge.textContent = String(entry.action || "").replace(/_/g, " ");
+                    actionCell.appendChild(actionBadge);
+
+                    const detailsCell = document.createElement("td");
+                    detailsCell.textContent = entry.details || "";
+
+                    const statusCell = document.createElement("td");
+                    const statusPill = document.createElement("span");
+                    const isFailed = String(entry.status || "").toUpperCase() === "FAILED";
+                    statusPill.className = "status-pill " + (isFailed ? "failed" : "success");
+                    statusPill.textContent = entry.status || "SUCCESS";
+                    statusCell.appendChild(statusPill);
+
+                    const ipCell = document.createElement("td");
+                    ipCell.textContent = entry.ipAddress || "—";
+
+                    row.append(timeCell, actionCell, detailsCell, statusCell, ipCell);
+                    tableBody.appendChild(row);
+                });
+            } catch (error) {
+                tableBody.innerHTML = '<tr><td colspan="5" class="empty-files">Unable to load security activity.</td></tr>';
+                console.error(error);
+            }
+        }
+
+        const activityFilterEl = document.getElementById("activityFilter");
+        if (activityFilterEl) {
+            activityFilterEl.addEventListener("change", loadActivityLogs);
+        }
+
+        async function loadTwoFactorStatus() {
+            const badge = document.getElementById("twoFaStatusBadge");
+            const disabledPane = document.getElementById("twoFaDisabledPane");
+            const enabledPane = document.getElementById("twoFaEnabledPane");
+            if (!badge || !disabledPane || !enabledPane) return;
+
+            try {
+                const res = await fetch("/api/auth/2fa/status", { credentials: "same-origin" });
+                if (!res.ok) return;
+                const data = await res.json();
+                const enabled = Boolean(data.enabled);
+                badge.textContent = enabled ? "Enabled" : "Disabled";
+                badge.className = "status-pill " + (enabled ? "success" : "failed");
+                disabledPane.hidden = enabled;
+                enabledPane.hidden = !enabled;
+            } catch (err) {
+                console.error("Could not load 2FA status:", err);
+            }
+        }
+
+        (function initTwoFactorControls() {
+            const startBtn = document.getElementById("startTwoFaSetupBtn");
+            const setupBox = document.getElementById("twoFaSetupBox");
+            const secretEl = document.getElementById("twoFaSecretText");
+            const uriEl = document.getElementById("twoFaOtpUriText");
+            const copyBtn = document.getElementById("copyTwoFaSecretBtn");
+            const enableForm = document.getElementById("enableTwoFaForm");
+            const disableForm = document.getElementById("disableTwoFaForm");
+            const msgEl = document.getElementById("twoFaMessage");
+
+            if (!startBtn) return;
+
+            function setMsg(text, ok) {
+                msgEl.textContent = text;
+                msgEl.style.color = ok ? "#39f58a" : "#ff858b";
+            }
+
+            startBtn.addEventListener("click", async () => {
+                msgEl.textContent = "";
+                startBtn.disabled = true;
+                try {
+                    const res = await fetch("/api/auth/2fa/setup", {
+                        method: "POST",
+                        credentials: "same-origin"
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || "Failed to initialize 2FA setup.");
+                    secretEl.textContent = data.secret;
+                    uriEl.textContent = data.otpAuthUri;
+                    setupBox.hidden = false;
+                } catch (err) {
+                    setMsg(err.message, false);
+                } finally {
+                    startBtn.disabled = false;
+                }
+            });
+
+            copyBtn.addEventListener("click", async () => {
+                try {
+                    await navigator.clipboard.writeText(secretEl.textContent.trim());
+                    setMsg("Secret key copied to clipboard.", true);
+                } catch (_) {
+                    setMsg("Copy the secret key manually from the box above.", true);
+                }
+            });
+
+            enableForm.addEventListener("submit", async event => {
+                event.preventDefault();
+                const otp = document.getElementById("enableTwoFaOtp").value.trim();
+                try {
+                    const res = await fetch(`/api/auth/2fa/enable?otp=${encodeURIComponent(otp)}`, {
+                        method: "POST",
+                        credentials: "same-origin"
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || "Verification failed.");
+                    setMsg(data.message || "Two-factor authentication enabled.", true);
+                    setupBox.hidden = true;
+                    enableForm.reset();
+                    await loadTwoFactorStatus();
+                    await loadActivityLogs();
+                } catch (err) {
+                    setMsg(err.message, false);
+                }
+            });
+
+            disableForm.addEventListener("submit", async event => {
+                event.preventDefault();
+                const password = document.getElementById("disableTwoFaPassword").value;
+                const otp = document.getElementById("disableTwoFaOtp").value.trim();
+                try {
+                    const body = new URLSearchParams();
+                    body.append("password", password);
+                    body.append("otp", otp);
+                    const res = await fetch("/api/auth/2fa/disable", {
+                        method: "POST",
+                        credentials: "same-origin",
+                        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                        body
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || "Could not disable 2FA.");
+                    setMsg(data.message || "Two-factor authentication disabled.", true);
+                    disableForm.reset();
+                    await loadTwoFactorStatus();
+                    await loadActivityLogs();
+                } catch (err) {
+                    setMsg(err.message, false);
+                }
+            });
+        })();
+
+        function formatBytes(bytes) {
+            const num = Number(bytes || 0);
+            if (!Number.isFinite(num) || num <= 0) return "0 B";
+            const units = ["B", "KB", "MB", "GB", "TB"];
+            const idx = Math.min(units.length - 1, Math.floor(Math.log(num) / Math.log(1024)));
+            const val = num / Math.pow(1024, idx);
+            return (idx === 0 ? val : val.toFixed(2)) + " " + units[idx];
+        }
+
+        async function loadStorageAnalytics() {
+            const quotaLabel = document.getElementById("analyticsQuotaLabel");
+            const progressFill = document.getElementById("storageProgressFill");
+            const usedEl = document.getElementById("analyticsUsedStorage");
+            const availEl = document.getElementById("analyticsAvailableStorage");
+            const encEl = document.getElementById("analyticsEncryptedCount");
+            const sharedEl = document.getElementById("analyticsSharedCount");
+            const grid = document.getElementById("analyticsBreakdownGrid");
+
+            if (!quotaLabel || !grid) return;
+
+            try {
+                const res = await fetch("/api/analytics/storage", {
+                    credentials: "same-origin",
+                    cache: "no-store"
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+
+                const usedText = formatBytes(data.usedStorageBytes);
+                const quotaText = formatBytes(data.totalQuotaBytes);
+                const availText = formatBytes(data.availableStorageBytes);
+                const pct = Number(data.usagePercentage || 0);
+
+                quotaLabel.innerHTML = `<strong>${escapeHtml(usedText)}</strong> of ${escapeHtml(quotaText)} used (${pct.toFixed(2)}%)`;
+                progressFill.style.width = `${Math.min(100, Math.max(pct > 0 ? 2 : 0, pct))}%`;
+                usedEl.textContent = usedText;
+                availEl.textContent = availText;
+                encEl.textContent = String(data.encryptedFilesCount ?? 0);
+                sharedEl.textContent = String(data.sharedFilesCount ?? 0);
+
+                grid.replaceChildren();
+                const items = Array.isArray(data.breakdown) ? data.breakdown : [];
+                items.forEach(item => {
+                    const card = document.createElement("div");
+                    card.className = "breakdown-item";
+
+                    const top = document.createElement("div");
+                    top.className = "breakdown-item-top";
+                    const nameSpan = document.createElement("span");
+                    nameSpan.textContent = item.category;
+                    const sizeSpan = document.createElement("span");
+                    sizeSpan.textContent = formatBytes(item.totalBytes);
+                    top.append(nameSpan, sizeSpan);
+
+                    const countSmall = document.createElement("small");
+                    const count = Number(item.fileCount || 0);
+                    countSmall.textContent = count === 1 ? "1 encrypted file" : `${count} encrypted files`;
+
+                    card.append(top, countSmall);
+                    grid.appendChild(card);
+                });
+            } catch (err) {
+                console.error("Failed to load storage analytics:", err);
+            }
+        }
+
         loadCurrentUser();
         loadMyFiles();
         loadSharedWithMe();
         loadSharedByMe();
+        loadActivityLogs();
+        loadTwoFactorStatus();
+        loadStorageAnalytics();
     </script>
     <script>
         (function () {
@@ -1013,6 +1734,9 @@
                 if (updateHash && location.hash !== "#" + viewId) {
                     history.replaceState(null, "", "#" + viewId);
                 }
+                if (viewId === "activity-log" && typeof loadActivityLogs === "function") {
+                    loadActivityLogs();
+                }
                 window.scrollTo({ top: 0, behavior: "smooth" });
             }
 
@@ -1029,6 +1753,247 @@
             showView(location.hash.slice(1) || "dashboard", false);
         })();
     </script>
+
+    <script>
+        (function () {
+            const notificationButton =
+                document.getElementById("notificationButton");
+
+            const notificationPanel =
+                document.getElementById("notificationPanel");
+
+            const notificationCount =
+                document.getElementById("notificationCount");
+
+            const notificationList =
+                document.getElementById("notificationList");
+
+            const markAllReadButton =
+                document.getElementById("markAllReadButton");
+
+            if (!notificationButton || !notificationPanel ||
+                !notificationCount || !notificationList ||
+                !markAllReadButton) {
+                console.error("Notification elements not found.");
+                return;
+            }
+
+            async function apiRequest(url, options = {}) {
+                const response = await fetch(url, {
+                    credentials: "same-origin",
+                    ...options
+                });
+
+                if (!response.ok) {
+                    throw new Error("API request failed: " + response.status);
+                }
+
+                return response.status === 204 ? null : response.json();
+            }
+
+            function updateCount(count) {
+                notificationCount.textContent =
+                    count > 99 ? "99+" : String(count);
+
+                notificationCount.hidden = count === 0;
+            }
+
+            function formatDate(dateValue) {
+                const date = new Date(dateValue);
+
+                if (Number.isNaN(date.getTime())) {
+                    return "Recently";
+                }
+
+                return date.toLocaleString();
+            }
+
+            async function markAsRead(id) {
+                try {
+                    await apiRequest(
+                        `/api/notifications/${encodeURIComponent(id)}/read`,
+                        { method: "PATCH" }
+                    );
+
+                    await loadNotifications();
+                } catch (error) {
+                    console.error("Mark as read failed:", error);
+                }
+            }
+
+            function formatTypeLabel(type) {
+                const labels = {
+                    FRIEND_REQUEST: "Friend Request",
+                    FRIEND_REQUEST_ACCEPTED: "Request Accepted",
+                    FRIEND_REQUEST_REJECTED: "Request Declined",
+                    FILE_RECEIVED: "File Received",
+                    FILE_SHARED: "File Shared",
+                    ACCESS_REVOKED: "Access Revoked"
+                };
+                return labels[type] || String(type || "Update").replace(/_/g, " ");
+            }
+
+            function showToast(notification) {
+                let stack = document.getElementById("liveToastStack");
+                if (!stack) {
+                    stack = document.createElement("div");
+                    stack.id = "liveToastStack";
+                    stack.className = "live-toast-stack";
+                    document.body.appendChild(stack);
+                }
+
+                const toast = document.createElement("div");
+                toast.className = "live-toast";
+
+                const title = document.createElement("strong");
+                title.textContent = formatTypeLabel(notification.type);
+
+                const body = document.createElement("span");
+                body.textContent = notification.message;
+
+                toast.appendChild(title);
+                toast.appendChild(body);
+                stack.appendChild(toast);
+
+                setTimeout(() => {
+                    toast.remove();
+                }, 4500);
+            }
+
+            function renderNotifications(notifications) {
+                notificationList.replaceChildren();
+
+                if (!notifications.length) {
+                    const empty = document.createElement("p");
+                    empty.className = "notification-empty";
+                    empty.textContent = "You're all caught up!";
+                    notificationList.appendChild(empty);
+                    return;
+                }
+
+                notifications.forEach(notification => {
+                    const item = document.createElement("div");
+                    item.className = "notification-item";
+
+                    if (!notification.read) {
+                        item.classList.add("unread");
+                    }
+
+                    const typeTag = document.createElement("span");
+                    typeTag.className = "notification-type-tag" +
+                        (notification.type === "ACCESS_REVOKED" ? " revoked" : "");
+                    typeTag.textContent = formatTypeLabel(notification.type);
+
+                    const message = document.createElement("p");
+                    message.className = "notification-message";
+                    message.textContent = notification.message;
+
+                    const time = document.createElement("span");
+                    time.className = "notification-time";
+                    time.textContent = formatDate(notification.createdAt);
+
+                    item.appendChild(typeTag);
+                    item.appendChild(message);
+                    item.appendChild(time);
+
+                    if (!notification.read) {
+                        item.style.cursor = "pointer";
+                        item.title = "Click to mark as read";
+
+                        item.addEventListener("click", () => {
+                            markAsRead(notification.id);
+                        });
+                    }
+
+                    notificationList.appendChild(item);
+                });
+            }
+
+            async function loadNotifications() {
+                try {
+                    const [notifications, unreadData] = await Promise.all([
+                        apiRequest("/api/notifications"),
+                        apiRequest("/api/notifications/unread-count")
+                    ]);
+
+                    renderNotifications(notifications);
+                    updateCount(unreadData.count);
+
+                } catch (error) {
+                    console.error("Notification loading failed:", error);
+                }
+            }
+
+            let notificationStream = null;
+            function connectNotificationStream() {
+                if (!window.EventSource) return;
+                if (notificationStream) {
+                    notificationStream.close();
+                }
+
+                notificationStream = new EventSource("/api/notifications/stream");
+
+                notificationStream.addEventListener("notification", event => {
+                    try {
+                        const incoming = JSON.parse(event.data);
+                        showToast(incoming);
+                        loadNotifications();
+
+                        if (incoming.type === "FILE_RECEIVED" || incoming.type === "ACCESS_REVOKED") {
+                            if (typeof loadSharedWithMe === "function") loadSharedWithMe();
+                        } else if (incoming.type === "FILE_SHARED") {
+                            if (typeof loadSharedByMe === "function") loadSharedByMe();
+                        }
+                    } catch (err) {
+                        console.error("Failed to process live notification:", err);
+                    }
+                });
+
+                notificationStream.onerror = () => {
+                    if (notificationStream) {
+                        notificationStream.close();
+                        notificationStream = null;
+                    }
+                    setTimeout(connectNotificationStream, 5000);
+                };
+            }
+
+            notificationButton.addEventListener("click", () => {
+                const isOpening = notificationPanel.hidden;
+                notificationPanel.hidden = !isOpening;
+
+                if (isOpening) {
+                    loadNotifications();
+                }
+            });
+
+            markAllReadButton.addEventListener("click", async () => {
+                try {
+                    await apiRequest("/api/notifications/read-all", {
+                        method: "PATCH"
+                    });
+
+                    await loadNotifications();
+
+                } catch (error) {
+                    console.error("Mark all as read failed:", error);
+                }
+            });
+
+            document.addEventListener("click", event => {
+                if (!event.target.closest(".notification-container")) {
+                    notificationPanel.hidden = true;
+                }
+            });
+
+            // Initial notification load + real-time SSE stream + fallback sync
+            loadNotifications();
+            connectNotificationStream();
+            setInterval(loadNotifications, 30000);
+
+        })();
+    </script>
+
 </body>
 
 </html>

@@ -1,4 +1,3 @@
-
 package com.yashsomani.secure_file_transfer.repository;
 
 import com.yashsomani.secure_file_transfer.User;
@@ -6,7 +5,10 @@ import com.yashsomani.secure_file_transfer.FileMetadata;
 import com.yashsomani.secure_file_transfer.entity.FileShare;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -38,6 +40,19 @@ public interface FileShareRepository extends JpaRepository<FileShare, Long> {
 
     boolean existsByFileAndRecipientAndRevokedFalse(
             FileMetadata file, User recipient
+    );
+
+    @Query("""
+        SELECT COUNT(s) > 0 FROM FileShare s
+        WHERE s.file = :file
+          AND s.recipient = :recipient
+          AND s.revoked = false
+          AND (s.expiresAt IS NULL OR s.expiresAt > :now)
+        """)
+    boolean existsActiveShare(
+            @Param("file") FileMetadata file,
+            @Param("recipient") User recipient,
+            @Param("now") LocalDateTime now
     );
 
     void deleteByFile(FileMetadata file);

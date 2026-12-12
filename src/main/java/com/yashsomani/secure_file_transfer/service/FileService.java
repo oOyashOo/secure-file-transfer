@@ -27,17 +27,20 @@ public class FileService {
     private final UserRepository userRepository;
     private final FileEncryptionService encryptionService;
     private final FileShareRepository fileShareRepository;
+    private final SecurityLogService securityLogService;
 
     public FileService(
             FileRepository fileRepository,
             UserRepository userRepository,
             FileEncryptionService encryptionService,
-            FileShareRepository fileShareRepository) {
+            FileShareRepository fileShareRepository,
+            SecurityLogService securityLogService) {
 
         this.fileRepository = fileRepository;
         this.userRepository = userRepository;
         this.encryptionService = encryptionService;
         this.fileShareRepository = fileShareRepository;
+        this.securityLogService = securityLogService;
     }
 
     @PreAuthorize("authentication.name == #ownerEmail")
@@ -70,7 +73,16 @@ public class FileService {
         metadata.setKeyVersion(keyVersion);
         metadata.setOwner(owner);
 
-        return fileRepository.save(metadata);
+        FileMetadata saved = fileRepository.save(metadata);
+
+        securityLogService.logActivity(
+                owner.getEmail(),
+                "FILE_UPLOAD",
+                "Uploaded and encrypted \"" + saved.getOriginalFilename() + "\" (" + saved.getFileSize() + " bytes)",
+                "SUCCESS"
+        );
+
+        return saved;
     }
 
     @PreAuthorize("authentication.name == #ownerEmail")
@@ -116,5 +128,12 @@ public class FileService {
 
         // Delete database metadata
         fileRepository.delete(file);
+
+        securityLogService.logActivity(
+                owner.getEmail(),
+                "FILE_DELETE",
+                "Deleted \"" + file.getOriginalFilename() + "\" (File ID: " + file.getId() + ")",
+                "SUCCESS"
+        );
     }
 }

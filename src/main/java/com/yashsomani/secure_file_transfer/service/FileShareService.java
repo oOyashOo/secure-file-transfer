@@ -11,7 +11,10 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * File sharing service with method-level authorization.
@@ -22,18 +25,27 @@ import java.util.List;
 @Service
 public class FileShareService {
 
+    private static final DateTimeFormatter NOTIF_DATE_FORMAT =
+            DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm");
+
     private final FileShareRepository fileShareRepository;
     private final FileRepository fileRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
+    private final SecurityLogService securityLogService;
 
     public FileShareService(
             FileShareRepository fileShareRepository,
             FileRepository fileRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            NotificationService notificationService,
+            SecurityLogService securityLogService) {
 
         this.fileShareRepository = fileShareRepository;
         this.fileRepository = fileRepository;
         this.userRepository = userRepository;
+        this.notificationService = notificationService;
+        this.securityLogService = securityLogService;
     }
 
     // Convert FileShare entity into DTO
@@ -49,16 +61,30 @@ public class FileShareService {
                 file.getFileSize(),
                 share.getSender().getUsername(),
                 share.getRecipient().getUsername(),
-                share.getSharedAt());
+                share.getSharedAt(),
+                share.getExpiresAt(),
+                share.isExpired());
     }
 
-    // Share a file with another user
+    // Backward-compatible overload
     @Transactional
     @PreAuthorize("authentication.name == #senderEmail")
     public FileShareResponse shareFile(
             Long fileId,
             String recipientEmail,
             String senderEmail) {
+        return shareFile(fileId, recipientEmail, senderEmail, null, null);
+    }
+
+    // Share a file with another user with optional expiry
+    @Transactional
+    @PreAuthorize("authentication.name == #senderEmail")
+    public FileShareResponse shareFile(
+            Long fileId,
+            String recipientEmail,
+            String senderEmail,
+            String expiryPreset,
+            LocalDateTime customExpiresAt) {
 
         User sender = userRepository.findByEmail(senderEmail)
                 .orElseThrow(() -> new IllegalArgumentException("Sender not found"));
@@ -76,24 +102,85 @@ public class FileShareService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "File not found or access denied"));
 
-        if (fileShareRepository
-                .existsByFileAndRecipientAndRevokedFalse(file, recipient)) {
+        LocalDateTime now = LocalDateTime.now();
+
+        if (fileShareRepository.existsActiveShare(file, recipient, now)) {
             throw new IllegalArgumentException(
                     "File is already shared with this user");
         }
+
+        LocalDateTime resolvedExpiry = resolveExpiry(expiryPreset, customExpiresAt, now);
 
         FileShare fileShare = new FileShare();
 
         fileShare.setFile(file);
         fileShare.setSender(sender);
         fileShare.setRecipient(recipient);
+        fileShare.setExpiresAt(resolvedExpiry);
 
         FileShare savedShare = fileShareRepository.save(fileShare);
+
+        String expirySuffix = resolvedExpiry != null
+                ? " (expires " + resolvedExpiry.format(NOTIF_DATE_FORMAT) + ")"
+                : "";
+
+        notificationService.createNotification(
+                recipient.getEmail(),
+                "FILE_RECEIVED",
+                sender.getUsername() + " shared \"" + file.getOriginalFilename() + "\" with you" + expirySuffix + "."
+        );
+
+        notificationService.createNotification(
+                sender.getEmail(),
+                "FILE_SHARED",
+                "You shared \"" + file.getOriginalFilename() + "\" with " + recipient.getUsername() + expirySuffix + "."
+        );
+
+        securityLogService.logActivity(
+                sender.getEmail(),
+                "FILE_SHARE",
+                "Shared \"" + file.getOriginalFilename() + "\" with " + recipient.getEmail() + expirySuffix,
+                "SUCCESS"
+        );
 
         return convertToResponse(savedShare);
     }
 
-    // Get files shared with the logged-in user
+    private LocalDateTime resolveExpiry(
+            String expiryPreset,
+            LocalDateTime customExpiresAt,
+            LocalDateTime now) {
+
+        String normalized = expiryPreset == null ? "" : expiryPreset.trim().toUpperCase(Locale.ROOT);
+
+        if (normalized.isEmpty() || "NONE".equals(normalized)) {
+            if (customExpiresAt != null) {
+                if (!customExpiresAt.isAfter(now)) {
+                    throw new IllegalArgumentException("Expiry date must be in the future.");
+                }
+                return customExpiresAt;
+            }
+            return null;
+        }
+
+        return switch (normalized) {
+            case "1H", "1_HOUR" -> now.plusHours(1);
+            case "24H", "24_HOURS", "1D" -> now.plusHours(24);
+            case "7D", "7_DAYS" -> now.plusDays(7);
+            case "CUSTOM" -> {
+                if (customExpiresAt == null) {
+                    throw new IllegalArgumentException("Please select a custom expiry date and time.");
+                }
+                if (!customExpiresAt.isAfter(now)) {
+                    throw new IllegalArgumentException("Expiry date must be in the future.");
+                }
+                yield customExpiresAt;
+            }
+            default -> throw new IllegalArgumentException("Invalid expiry option: " + expiryPreset);
+        };
+    }
+
+    // Get active files shared with the logged-in user
     @Transactional(readOnly = true)
     @PreAuthorize("authentication.name == #email")
     public List<FileShareResponse> getSharedWithMe(String email) {
@@ -104,6 +191,7 @@ public class FileShareService {
         return fileShareRepository
                 .findByRecipientAndRevokedFalseOrderBySharedAtDesc(recipient)
                 .stream()
+                .filter(share -> !share.isExpired())
                 .map(this::convertToResponse)
                 .toList();
     }
@@ -136,6 +224,10 @@ public class FileShareService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Shared file not found or access denied"));
 
+        if (share.isExpired()) {
+            throw new IllegalArgumentException("This file share has expired.");
+        }
+
         return share.getFile();
     }
 
@@ -162,5 +254,18 @@ public class FileShareService {
 
         share.setRevoked(true);
         fileShareRepository.save(share);
+
+        notificationService.createNotification(
+                share.getRecipient().getEmail(),
+                "ACCESS_REVOKED",
+                sender.getUsername() + " revoked your access to \"" + share.getFile().getOriginalFilename() + "\"."
+        );
+
+        securityLogService.logActivity(
+                sender.getEmail(),
+                "SHARE_REVOKE",
+                "Revoked access to \"" + share.getFile().getOriginalFilename() + "\" from " + share.getRecipient().getEmail(),
+                "SUCCESS"
+        );
     }
 }

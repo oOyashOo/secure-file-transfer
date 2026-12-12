@@ -1,4 +1,3 @@
-
 package com.yashsomani.secure_file_transfer.dto;
 
 import java.time.LocalDateTime;
@@ -13,6 +12,8 @@ public class FileShareResponse {
     private String senderUsername;
     private String recipientUsername;
     private LocalDateTime sharedAt;
+    private LocalDateTime expiresAt;
+    private boolean expired;
 
     public FileShareResponse(
             Long shareId,
@@ -22,7 +23,9 @@ public class FileShareResponse {
             Long fileSize,
             String senderUsername,
             String recipientUsername,
-            LocalDateTime sharedAt) {
+            LocalDateTime sharedAt,
+            LocalDateTime expiresAt,
+            boolean expired) {
 
         this.shareId = shareId;
         this.fileId = fileId;
@@ -32,6 +35,8 @@ public class FileShareResponse {
         this.senderUsername = senderUsername;
         this.recipientUsername = recipientUsername;
         this.sharedAt = sharedAt;
+        this.expiresAt = expiresAt;
+        this.expired = expired;
     }
 
     public Long getShareId() {
@@ -65,5 +70,12 @@ public class FileShareResponse {
     public LocalDateTime getSharedAt() {
         return sharedAt;
     }
-}
 
+    public LocalDateTime getExpiresAt() {
+        return expiresAt;
+    }
+
+    public boolean isExpired() {
+        return expired;
+    }
+}

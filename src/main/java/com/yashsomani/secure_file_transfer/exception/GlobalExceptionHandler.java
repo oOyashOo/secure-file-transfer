@@ -39,7 +39,9 @@ public class GlobalExceptionHandler {
         ProblemDetail detail = ProblemDetail.forStatus(400);
         detail.setTitle("Bad Request");
         detail.setDetail("Invalid request");
-        detail.setProperty("reason", sanitize(ex.getMessage()));
+        String safeReason = sanitize(ex.getMessage());
+        detail.setProperty("reason", safeReason);
+        detail.setProperty("message", safeReason);
         return ResponseEntity.badRequest().body(detail);
     }
 

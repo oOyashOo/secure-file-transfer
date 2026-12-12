@@ -50,6 +50,7 @@ public class SecurityConfig {
             // The frontend uses standard form login and same-origin AJAX.
             // If cross-origin API access is added, reconsider.
             .csrf(csrf -> csrf.disable())
+            .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
 
             .sessionManagement(session -> session
                 .sessionCreationPolicy(
@@ -66,10 +67,12 @@ public class SecurityConfig {
                     "/login.html",
                     "/register.html",
                     "/upload.html",
+                    "/friends.html",
                     "/style.css",
                     "/api/hello",
                     "/api/auth/register",
-                    "/api/auth/login"
+                    "/api/auth/login",
+                    "/api/auth/login/verify-2fa"
                 ).permitAll()
 
                 .anyRequest().authenticated()
@@ -82,7 +85,7 @@ public class SecurityConfig {
                     public void writeHeaders(HttpServletRequest request,
                             HttpServletResponse response) {
                         response.setHeader("X-Content-Type-Options", "nosniff");
-                        response.setHeader("X-Frame-Options", "DENY");
+                        response.setHeader("X-Frame-Options", "SAMEORIGIN");
                         response.setHeader("Referrer-Policy",
                                 "strict-origin-when-cross-origin");
                         response.setHeader("Permissions-Policy",

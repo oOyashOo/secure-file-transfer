@@ -24,6 +24,15 @@ public class User {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean twoFactorEnabled = false;
+
+    @Column(length = 128)
+    private String twoFactorSecret;
+
+    @Column(length = 128)
+    private String pendingTwoFactorSecret;
+
     public User() {
     }
 
@@ -62,6 +71,30 @@ public class User {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public boolean isTwoFactorEnabled() {
+        return twoFactorEnabled;
+    }
+
+    public void setTwoFactorEnabled(boolean twoFactorEnabled) {
+        this.twoFactorEnabled = twoFactorEnabled;
+    }
+
+    public String getTwoFactorSecret() {
+        return twoFactorSecret;
+    }
+
+    public void setTwoFactorSecret(String twoFactorSecret) {
+        this.twoFactorSecret = twoFactorSecret;
+    }
+
+    public String getPendingTwoFactorSecret() {
+        return pendingTwoFactorSecret;
+    }
+
+    public void setPendingTwoFactorSecret(String pendingTwoFactorSecret) {
+        this.pendingTwoFactorSecret = pendingTwoFactorSecret;
     }
 }
 

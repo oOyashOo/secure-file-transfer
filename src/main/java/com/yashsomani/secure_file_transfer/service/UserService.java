@@ -2,13 +2,14 @@ package com.yashsomani.secure_file_transfer.service;
 
 import com.yashsomani.secure_file_transfer.User;
 import com.yashsomani.secure_file_transfer.repository.UserRepository;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
+import java.util.List;
 
 /**
  * User management service with server-side validation.
@@ -75,6 +76,21 @@ public class UserService {
         }
 
         return user;
+    }
+
+    public List<User> searchUsers(String query, String currentUserEmail) {
+        if (query == null || query.isBlank()) {
+            return List.of();
+        }
+
+        return userRepository
+                .findTop10ByUsernameContainingIgnoreCaseOrEmailContainingIgnoreCase(
+                        query.trim(),
+                        query.trim()
+                )
+                .stream()
+                .filter(user -> !user.getEmail().equalsIgnoreCase(currentUserEmail))
+                .toList();
     }
 
     private void validateUsername(String username) {

@@ -226,10 +226,55 @@ public class FileEncryptionService {
 
         SecretKey secretKey = loadExistingKey(keyVersion);
 
-        Path temporaryFile = Files.createTempFile(
-                decryptedDirectory, "decrypt-", ".tmp");
+        Path temporaryFile = decryptToTemporaryFileInternal(encryptedPath, secretKey);
 
         boolean successful = false;
+
+        try {
+            Files.move(
+                    temporaryFile,
+                    destination,
+                    StandardCopyOption.REPLACE_EXISTING);
+
+            successful = true;
+
+        } finally {
+            if (!successful) {
+                Files.deleteIfExists(temporaryFile);
+            }
+        }
+
+        return decryptedFileName;
+    }
+
+    public Path decryptToTemporaryFile(String encryptedFileName, String keyVersion)
+            throws Exception {
+
+        Files.createDirectories(decryptedDirectory);
+
+        encryptedFileName = Paths.get(encryptedFileName)
+                .getFileName().toString();
+
+        Path encryptedPath = encryptedDirectory.resolve(encryptedFileName).normalize();
+
+        if (!encryptedPath.startsWith(encryptedDirectory)
+                || !Files.isRegularFile(encryptedPath)) {
+            throw new IOException("Encrypted file not found!");
+        }
+
+        if (!encryptedFileName.endsWith(".enc")) {
+            throw new IOException("Invalid encrypted file!");
+        }
+
+        SecretKey secretKey = loadExistingKey(keyVersion);
+        return decryptToTemporaryFileInternal(encryptedPath, secretKey);
+    }
+
+    private Path decryptToTemporaryFileInternal(Path encryptedPath, SecretKey secretKey)
+            throws Exception {
+
+        Path temporaryFile = Files.createTempFile(
+                decryptedDirectory, "decrypt-", ".tmp");
 
         try (
                 InputStream inputStream = Files.newInputStream(encryptedPath);
@@ -268,21 +313,7 @@ public class FileEncryptionService {
             throw e;
         }
 
-        try {
-            Files.move(
-                    temporaryFile,
-                    destination,
-                    StandardCopyOption.REPLACE_EXISTING);
-
-            successful = true;
-
-        } finally {
-            if (!successful) {
-                Files.deleteIfExists(temporaryFile);
-            }
-        }
-
-        return decryptedFileName;
+        return temporaryFile;
     }
 
     private SecretKey loadOrCreateKey(String keyVersion) throws Exception {

@@ -7,6 +7,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 @RestController
@@ -19,18 +23,24 @@ public class FileShareController {
         this.fileShareService = fileShareService;
     }
 
-    // Share a file with another user
+    // Share a file with another user (with optional expiry)
     @PostMapping("/{fileId}")
     public ResponseEntity<FileShareResponse> shareFile(
             @PathVariable Long fileId,
             @RequestParam String recipientEmail,
+            @RequestParam(required = false) String expiryPreset,
+            @RequestParam(required = false) String expiresAt,
             Authentication authentication) {
+
+        LocalDateTime parsedExpiry = parseExpiryDateTime(expiresAt);
 
         return ResponseEntity.ok(
                 fileShareService.shareFile(
                         fileId,
                         recipientEmail,
-                        authentication.getName()
+                        authentication.getName(),
+                        expiryPreset,
+                        parsedExpiry
                 )
         );
     }
@@ -64,5 +74,23 @@ public class FileShareController {
         fileShareService.revokeShare(shareId, authentication.getName());
 
         return ResponseEntity.ok("File sharing revoked successfully.");
+    }
+
+    private LocalDateTime parseExpiryDateTime(String expiresAt) {
+        if (expiresAt == null || expiresAt.isBlank()) {
+            return null;
+        }
+        String trimmed = expiresAt.trim();
+        try {
+            return LocalDateTime.parse(trimmed);
+        } catch (DateTimeParseException e) {
+            try {
+                return OffsetDateTime.parse(trimmed)
+                        .atZoneSameInstant(ZoneId.systemDefault())
+                        .toLocalDateTime();
+            } catch (DateTimeParseException ignored) {
+                throw new IllegalArgumentException("Invalid expiry date format.");
+            }
+        }
     }
 }
