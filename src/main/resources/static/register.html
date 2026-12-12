@@ -1,33 +1,145 @@
 <!DOCTYPE html>
-<html lang="en"><head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#080d0a"><title>SecureVault | Create Account</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:dark;--bg:#080d0a;--surface:#111d15;--line:rgba(174,210,184,.14);--text:#edf6ef;--muted:#91a497;--green:#39f58a}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 0%,rgba(36,117,63,.2),transparent 45%),var(--bg);color:var(--text);font-family:"DM Sans",sans-serif}
-.auth-shell{width:min(100%,430px);padding:38px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(145deg,rgba(20,34,25,.98),rgba(12,20,15,.98));box-shadow:0 28px 90px rgba(0,0,0,.4)}
-.brand{display:flex;justify-content:center;align-items:center;gap:10px;margin-bottom:12px;font:700 24px "Space Grotesk";letter-spacing:-.8px}.brand-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;color:#06110a;background:linear-gradient(145deg,#76ffad,#1edb76)}.brand span:last-child span{color:var(--green)}
-.subtitle{text-align:center;color:var(--muted);font-size:12px;margin:0 0 34px}.auth-shell h1{font:600 25px "Space Grotesk";margin:0 0 7px}.intro{color:var(--muted);font-size:12px;margin:0 0 25px}
-.form-group{margin-bottom:18px}label{display:block;margin-bottom:8px;color:#b8cbbd;font-size:11px;font-weight:600}input{width:100%;height:46px;padding:0 13px;border:1px solid var(--line);border-radius:9px;outline:0;background:#09120c;color:var(--text);font:12px "DM Sans"}input:focus{border-color:rgba(57,245,138,.6);box-shadow:0 0 0 3px rgba(57,245,138,.08)}button{width:100%;height:46px;margin-top:7px;border:1px solid #52ffa0;border-radius:9px;color:#06120a;background:linear-gradient(120deg,#54f99a,#20d978);font-weight:700;font-size:12px;cursor:pointer}button:disabled{opacity:.6;cursor:not-allowed}.message{min-height:16px;margin:13px 0 0;text-align:center;font-size:11px;overflow-wrap:anywhere}.auth-switch{margin:25px 0 0;text-align:center;color:var(--muted);font-size:11px}.auth-switch a{color:var(--green);font-weight:700;text-decoration:none}
-@media(max-width:480px){.auth-shell{padding:29px 22px}}
-</style></head><body><main class="auth-shell">
-<div class="brand"><span class="brand-mark">S</span><span>Secure<span>Vault</span>.</span></div>
-<p class="subtitle">SECURE FILE TRANSFER PLATFORM</p>
-<h1>Create your account</h1><p class="intro">Set up your secure file transfer workspace.</p>
-<form id="registerForm">
-<div class="form-group"><label for="username">Username</label><input type="text" id="username" placeholder="Choose a username" autocomplete="username" required></div>
-<div class="form-group"><label for="email">Email address</label><input type="email" id="email" placeholder="you@example.com" autocomplete="username" required></div>
-<div class="form-group"><label for="password">Password</label><input type="password" id="password" placeholder="Create a password (minimum 8 characters)" autocomplete="new-password" minlength="8" required></div>
-<button type="submit" id="registerButton">Create account ↗</button><p class="message" id="registerMessage"></p>
-</form><p class="auth-switch">Already have an account? <a href="/login.html">Sign in</a></p>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#080d0a">
+    <title>SecureVault | Create Account</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body class="centered-page">
+<a href="#mainRegister" class="skip-link">Skip to registration</a>
+
+<main id="mainRegister" class="auth-shell">
+    <a href="/index.html" class="brand" aria-label="SecureVault Home">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <span>Secure<span class="brand-accent">Vault</span>.</span>
+    </a>
+    <p class="auth-subtitle">SECURE FILE TRANSFER PLATFORM</p>
+
+    <h1>Create your account</h1>
+    <p class="auth-intro">Set up your encrypted file management workspace.</p>
+
+    <form id="registerForm" novalidate>
+        <div class="auth-group">
+            <label class="sv-label" for="username">Username</label>
+            <input type="text" id="username" class="sv-input" placeholder="Choose a username (3-100 chars)" minlength="3" autocomplete="username" required>
+        </div>
+
+        <div class="auth-group">
+            <label class="sv-label" for="email">Email address</label>
+            <input type="email" id="email" class="sv-input" placeholder="you@example.com" autocomplete="email" required>
+        </div>
+
+        <div class="auth-group">
+            <label class="sv-label" for="password">Password</label>
+            <div class="password-field">
+                <input type="password" id="password" class="sv-input" placeholder="Create a strong password" autocomplete="new-password" minlength="8" aria-describedby="pwChecklist" required>
+                <button type="button" class="pw-toggle" id="togglePwBtn" aria-label="Show password" aria-pressed="false">Show</button>
+            </div>
+            <ul id="pwChecklist" class="pw-rules" aria-live="polite">
+                <li id="ruleLen">&#9675; 8+ characters</li>
+                <li id="ruleUpper">&#9675; Uppercase letter</li>
+                <li id="ruleLower">&#9675; Lowercase letter</li>
+                <li id="ruleDigit">&#9675; Number (0-9)</li>
+                <li id="ruleSpecial">&#9675; Special character</li>
+            </ul>
+        </div>
+
+        <button type="submit" id="registerButton" class="button button-primary" style="width:100%;">Create account &#8599;</button>
+        <p class="auth-message" id="registerMessage" role="status" aria-live="polite"></p>
+    </form>
+
+    <p class="auth-switch">Already have an account? <a href="/login.html">Sign in</a></p>
 </main>
-<script>const registerForm=document.getElementById("registerForm"),registerButton=document.getElementById("registerButton"),registerMessage=document.getElementById("registerMessage");
-registerForm.addEventListener("submit",async event=>{event.preventDefault();registerButton.disabled=true;registerButton.textContent="Creating account...";registerMessage.textContent="";
-const formData=new URLSearchParams();formData.append("username",document.getElementById("username").value);formData.append("email",document.getElementById("email").value);formData.append("password",document.getElementById("password").value);
-try{const response=await fetch("/api/auth/register",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:formData});const result=await response.text();
-if(response.ok){registerMessage.style.color="#39f58a";registerMessage.textContent=result;setTimeout(()=>window.location.href="/login.html",1000);}
-else{registerMessage.style.color="#ff858b";registerMessage.textContent=result;}}
-catch(error){registerMessage.style.color="#ff858b";registerMessage.textContent="Unable to connect to server.";}
-finally{registerButton.disabled=false;registerButton.textContent="Create account ↗";}});</script></body></html>
+
+<script>
+const registerForm = document.getElementById("registerForm");
+const registerButton = document.getElementById("registerButton");
+const registerMessage = document.getElementById("registerMessage");
+const passwordInput = document.getElementById("password");
+const togglePwBtn = document.getElementById("togglePwBtn");
+
+function setRegMessage(text, isOk) {
+    registerMessage.textContent = text || "";
+    registerMessage.className = "auth-message" + (text ? (isOk ? " success" : " error") : "");
+}
+
+function updatePasswordChecklist() {
+    const val = passwordInput.value || "";
+    const checks = [
+        ["ruleLen", val.length >= 8, "8+ characters"],
+        ["ruleUpper", /[A-Z]/.test(val), "Uppercase letter"],
+        ["ruleLower", /[a-z]/.test(val), "Lowercase letter"],
+        ["ruleDigit", /[0-9]/.test(val), "Number (0-9)"],
+        ["ruleSpecial", /[^A-Za-z0-9]/.test(val), "Special character"]
+    ];
+    let allMet = true;
+    checks.forEach(([id, ok, label]) => {
+        const li = document.getElementById(id);
+        li.classList.toggle("met", ok);
+        li.textContent = (ok ? "\u2713 " : "\u25CB ") + label;
+        if (!ok) allMet = false;
+    });
+    return allMet;
+}
+
+passwordInput.addEventListener("input", updatePasswordChecklist);
+
+togglePwBtn.addEventListener("click", () => {
+    const show = passwordInput.type === "password";
+    passwordInput.type = show ? "text" : "password";
+    togglePwBtn.textContent = show ? "Hide" : "Show";
+    togglePwBtn.setAttribute("aria-pressed", String(show));
+});
+
+registerForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const username = document.getElementById("username").value.trim();
+    const email = document.getElementById("email").value.trim();
+    const password = passwordInput.value;
+
+    if (username.length < 3 || !email || !updatePasswordChecklist()) {
+        setRegMessage("Complete username (3+ chars), valid email, and all password rules.", false);
+        return;
+    }
+
+    registerButton.disabled = true;
+    registerButton.textContent = "Creating account...";
+    setRegMessage("", false);
+
+    try {
+        const response = await fetch("/api/auth/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, email, password })
+        });
+        const text = await response.text();
+        if (response.ok) {
+            setRegMessage(text, true);
+            setTimeout(() => { window.location.href = "/login.html"; }, 800);
+        } else {
+            let msg = text;
+            try {
+                const parsed = JSON.parse(text);
+                if (parsed.errors) {
+                    msg = Object.values(parsed.errors).join(" \u00B7 ");
+                } else {
+                    msg = parsed.message || parsed.reason || parsed.detail || text;
+                }
+            } catch (_) {}
+            setRegMessage(msg || "Registration failed.", false);
+        }
+    } catch (_) {
+        setRegMessage("Unable to connect to server.", false);
+    } finally {
+        registerButton.disabled = false;
+        registerButton.textContent = "Create account \u2197";
+    }
+});
+</script>
+</body>
+</html>

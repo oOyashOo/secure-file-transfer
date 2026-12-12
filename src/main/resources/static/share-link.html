@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#080d0a">
+    <title>SecureVault | Shared File</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body class="centered-page">
+<a href="#mainShare" class="skip-link">Skip to shared file</a>
+
+<main id="mainShare" class="public-share-card">
+    <a href="/index.html" class="brand" style="margin-bottom:18px;" aria-label="SecureVault Home">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <span>Secure<span class="brand-accent">Vault</span>.</span>
+    </a>
+
+    <h1 id="fileTitle">Loading shared file...</h1>
+    <p class="section-description" id="fileMeta" aria-live="polite" style="margin-bottom:18px;">Verifying share link permissions...</p>
+
+    <div id="controls" hidden>
+        <div class="auth-group" id="passwordRow" hidden>
+            <label class="sv-label" for="sharePassword">Link Password</label>
+            <div class="password-field">
+                <input type="password" id="sharePassword" class="sv-input" placeholder="Enter share link password" autocomplete="current-password">
+                <button type="button" class="pw-toggle" id="toggleSharePwBtn" aria-label="Show password" aria-pressed="false">Show</button>
+            </div>
+        </div>
+
+        <div class="cta-row">
+            <button type="button" class="button button-secondary" id="previewBtn">Preview File</button>
+            <button type="button" class="button button-primary" id="downloadBtn">Download File &#8599;</button>
+        </div>
+    </div>
+
+    <div id="errorBox" class="auth-message error" style="text-align:left;" role="alert" hidden></div>
+    <div id="previewBox" class="public-preview-box" hidden></div>
+</main>
+
+<script>
+const params = new URLSearchParams(window.location.search);
+const token = params.get("token") || "";
+const titleEl = document.getElementById("fileTitle");
+const metaEl = document.getElementById("fileMeta");
+const controlsEl = document.getElementById("controls");
+const passwordRow = document.getElementById("passwordRow");
+const passwordInput = document.getElementById("sharePassword");
+const toggleSharePwBtn = document.getElementById("toggleSharePwBtn");
+const previewBtn = document.getElementById("previewBtn");
+const downloadBtn = document.getElementById("downloadBtn");
+const errorBox = document.getElementById("errorBox");
+const previewBox = document.getElementById("previewBox");
+let linkMeta = null;
+let activePreviewBlobUrl = null;
+
+function formatBytes(b) {
+    const n = Number(b || 0);
+    if (n <= 0) return "0 B";
+    const u = ["B", "KB", "MB", "GB"];
+    const i = Math.min(u.length - 1, Math.floor(Math.log(n) / Math.log(1024)));
+    return (i === 0 ? n : (n / Math.pow(1024, i)).toFixed(2)) + " " + u[i];
+}
+
+function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.hidden = false;
+}
+
+toggleSharePwBtn.addEventListener("click", () => {
+    const show = passwordInput.type === "password";
+    passwordInput.type = show ? "text" : "password";
+    toggleSharePwBtn.textContent = show ? "Hide" : "Show";
+    toggleSharePwBtn.setAttribute("aria-pressed", String(show));
+});
+
+async function init() {
+    if (!token) {
+        titleEl.textContent = "Invalid Share Link";
+        metaEl.textContent = "No share token was provided.";
+        return;
+    }
+    try {
+        const res = await fetch(`/api/share-links/public/${encodeURIComponent(token)}`);
+        const data = await res.json();
+        if (!res.ok) {
+            throw new Error(data.reason || data.message || data.detail || "Share link unavailable.");
+        }
+        linkMeta = data;
+        titleEl.textContent = data.fileName;
+        const limitText = data.maxDownloads ? ` \u00B7 Downloads: ${data.downloadCount}/${data.maxDownloads}` : "";
+        const expText = data.expiresAt ? ` \u00B7 Expires: ${new Date(data.expiresAt).toLocaleString()}` : "";
+        metaEl.textContent = `Shared by ${data.sharedBy} \u00B7 ${formatBytes(data.fileSize)} \u00B7 ${data.permission}${limitText}${expText}`;
+        passwordRow.hidden = !data.passwordProtected;
+        downloadBtn.hidden = data.permission === "VIEW_ONLY";
+        controlsEl.hidden = false;
+    } catch (err) {
+        titleEl.textContent = "Share Unavailable";
+        metaEl.textContent = err.message;
+    }
+}
+
+previewBtn.addEventListener("click", async () => {
+    errorBox.hidden = true;
+    previewBox.hidden = true;
+    previewBox.replaceChildren();
+    if (activePreviewBlobUrl) {
+        URL.revokeObjectURL(activePreviewBlobUrl);
+        activePreviewBlobUrl = null;
+    }
+    previewBtn.disabled = true;
+    previewBtn.textContent = "Loading preview...";
+    try {
+        const headers = {};
+        if (linkMeta && linkMeta.passwordProtected) {
+            headers["X-Share-Password"] = passwordInput.value;
+        }
+        const res = await fetch(`/api/share-links/public/${encodeURIComponent(token)}/preview`, { headers });
+        if (!res.ok) {
+            if (res.status === 415) throw new Error("Inline preview supports PDF, images, and text files.");
+            if (res.status === 403) throw new Error("Incorrect password.");
+            if (res.status === 410) throw new Error("This share link has expired or reached its limit.");
+            throw new Error("Unable to preview file.");
+        }
+        const ct = (res.headers.get("Content-Type") || "").toLowerCase();
+        previewBox.hidden = false;
+        if (ct.startsWith("text/") || ct === "application/json") {
+            const pre = document.createElement("pre");
+            pre.textContent = await res.text();
+            previewBox.appendChild(pre);
+        } else {
+            const blob = await res.blob();
+            activePreviewBlobUrl = URL.createObjectURL(blob);
+            if (ct.includes("pdf")) {
+                const iframe = document.createElement("iframe");
+                iframe.src = activePreviewBlobUrl;
+                iframe.title = "Shared PDF preview";
+                previewBox.appendChild(iframe);
+            } else {
+                const img = document.createElement("img");
+                img.src = activePreviewBlobUrl;
+                img.alt = linkMeta ? linkMeta.fileName : "Preview";
+                previewBox.appendChild(img);
+            }
+        }
+    } catch (err) {
+        showError(err.message);
+    } finally {
+        previewBtn.disabled = false;
+        previewBtn.textContent = "Preview File";
+    }
+});
+
+downloadBtn.addEventListener("click", async () => {
+    errorBox.hidden = true;
+    downloadBtn.disabled = true;
+    downloadBtn.textContent = "Downloading...";
+    try {
+        const body = new URLSearchParams();
+        if (linkMeta && linkMeta.passwordProtected) {
+            body.append("password", passwordInput.value);
+        }
+        const res = await fetch(`/api/share-links/public/${encodeURIComponent(token)}/download`, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body
+        });
+        if (!res.ok) {
+            if (res.status === 403) throw new Error("Incorrect password or download disabled.");
+            if (res.status === 410) throw new Error("This share link has expired or reached its limit.");
+            throw new Error("Download failed.");
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = linkMeta ? linkMeta.fileName : "shared-file";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        await init();
+    } catch (err) {
+        showError(err.message);
+    } finally {
+        downloadBtn.disabled = false;
+        downloadBtn.textContent = "Download File \u2197";
+    }
+});
+
+init();
+</script>
+</body>
+</html>

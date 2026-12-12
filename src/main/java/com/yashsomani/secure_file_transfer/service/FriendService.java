@@ -7,6 +7,7 @@ import com.yashsomani.secure_file_transfer.entity.FriendRequest.Status;
 import com.yashsomani.secure_file_transfer.repository.FriendRequestRepository;
 import com.yashsomani.secure_file_transfer.repository.UserRepository;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +34,7 @@ public class FriendService {
         this.notificationService = notificationService;
     }
 
+    @PreAuthorize("authentication.name == #senderEmail")
     public FriendRequest sendRequest(
             String senderEmail, String recipientEmail) {
 
@@ -92,6 +94,7 @@ public class FriendService {
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("authentication.name == #email")
     public List<FriendRequest> getReceivedRequests(String email) {
         User user = getUser(email);
 
@@ -100,6 +103,7 @@ public class FriendService {
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("authentication.name == #email")
     public List<FriendRequest> getSentRequests(String email) {
         User user = getUser(email);
 
@@ -107,6 +111,7 @@ public class FriendService {
                 user, Status.PENDING);
     }
 
+    @PreAuthorize("authentication.name == #recipientEmail")
     public void acceptRequest(Long requestId, String recipientEmail) {
 
         FriendRequest request = getPendingRequest(requestId);
@@ -126,6 +131,7 @@ public class FriendService {
         );
     }
 
+    @PreAuthorize("authentication.name == #recipientEmail")
     public void rejectRequest(Long requestId, String recipientEmail) {
 
         FriendRequest request = getPendingRequest(requestId);
@@ -145,6 +151,7 @@ public class FriendService {
         );
     }
 
+    @PreAuthorize("authentication.name == #senderEmail")
     public void cancelRequest(Long requestId, String senderEmail) {
 
         FriendRequest request = getPendingRequest(requestId);
@@ -159,6 +166,7 @@ public class FriendService {
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("authentication.name == #email")
     public List<User> getFriends(String email) {
 
         User user = getUser(email);
@@ -179,6 +187,7 @@ public class FriendService {
         return friends;
     }
 
+    @PreAuthorize("authentication.name == #email")
     public void removeFriend(Long friendId, String email) {
 
         User user = getUser(email);

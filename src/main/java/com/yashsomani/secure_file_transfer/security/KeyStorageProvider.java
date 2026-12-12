@@ -9,4 +9,11 @@ public interface KeyStorageProvider {
     SecretKey loadKey(String keyVersion) throws Exception;
 
     boolean keyExists(String keyVersion) throws Exception;
+
+    default String getActiveKekVersion() throws Exception {
+        return "kek-v3";
+    }
+
+    default void setActiveKekVersion(String keyVersion) throws Exception {
+    }
 }

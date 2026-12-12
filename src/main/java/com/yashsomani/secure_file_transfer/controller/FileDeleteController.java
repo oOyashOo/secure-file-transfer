@@ -19,19 +19,24 @@ public class FileDeleteController {
     @DeleteMapping("/{fileId}")
     public ResponseEntity<?> deleteFile(
         @PathVariable Long fileId,
+        @RequestParam(defaultValue = "false") boolean permanent,
         Authentication authentication) throws Exception {
 
         try {
             fileService.deleteMyFile(
                     fileId,
-                    authentication.getName()
+                    authentication.getName(),
+                    permanent
             );
 
             return ResponseEntity.ok(
-                    "File deleted successfully."
+                    permanent ? "File permanently deleted." : "File moved to Trash."
             );
 
         } catch (IllegalArgumentException e) {
+            if (e.getMessage() != null && e.getMessage().contains("active shares")) {
+                return ResponseEntity.badRequest().body(e.getMessage());
+            }
             return ResponseEntity.notFound().build();
         }
     }

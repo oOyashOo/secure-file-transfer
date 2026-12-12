@@ -102,6 +102,80 @@ public class FileValidationService {
             .map(MagicSignature::mimeType)
             .collect(Collectors.toUnmodifiableSet());
 
+    public void validateFilenameOnly(String originalFilename) throws FileValidationException {
+        if (!isFilenameSafe(originalFilename)) {
+            throw new FileValidationException("Invalid filename");
+        }
+    }
+
+    /**
+     * Validates an assembled file on disk (used by chunked/resumable uploads)
+     * without loading the file into heap memory.
+     */
+    public void validateAssembledFile(java.nio.file.Path path, String originalFilename)
+            throws FileValidationException {
+        if (path == null || !java.nio.file.Files.isRegularFile(path)) {
+            throw new FileValidationException("No file provided");
+        }
+        try {
+            long size = java.nio.file.Files.size(path);
+            if (size <= 0) {
+                throw new FileValidationException("File is empty");
+            }
+            if (size > MAX_FILE_SIZE) {
+                throw new FileValidationException(
+                        "File size exceeds maximum allowed size of " + formatBytes(MAX_FILE_SIZE));
+            }
+            if (!isFilenameSafe(originalFilename)) {
+                throw new FileValidationException("Invalid filename");
+            }
+            byte[] header = new byte[12];
+            int bytesRead;
+            try (InputStream in = java.nio.file.Files.newInputStream(path)) {
+                bytesRead = in.readNBytes(header, 0, header.length);
+            }
+            if (bytesRead == 0) {
+                throw new FileValidationException("File is empty");
+            }
+            boolean matched = false;
+            byte[] sample = new byte[512];
+            int sampleRead;
+            try (InputStream in = java.nio.file.Files.newInputStream(path)) {
+                sampleRead = in.readNBytes(sample, 0, sample.length);
+            }
+            for (MagicSignature sig : MAGIC_SIGNATURES) {
+                if (sig.magicBytes().length == 0) {
+                    String ext = getExtension(originalFilename).toLowerCase();
+                    if (ext.equals(sig.extension()) && isProbablyTextHeader(sample, sampleRead)) {
+                        matched = true;
+                        break;
+                    }
+                } else if (matchesMagicBytes(header, sig.magicBytes())) {
+                    if (Arrays.equals(sig.magicBytes(), new byte[] {0x50, 0x4B, 0x03, 0x04})) {
+                        matched = true;
+                        break;
+                    } else if (Arrays.equals(sig.magicBytes(), new byte[] {0x52, 0x49, 0x46, 0x46})) {
+                        if (detectRiffBasedMimeType(header) != null) {
+                            matched = true;
+                            break;
+                        }
+                    } else {
+                        matched = true;
+                        break;
+                    }
+                }
+            }
+            if (!matched) {
+                throw new FileValidationException(
+                        "File type not allowed. Only PDF, images, audio, video, documents, and text files are supported.");
+            }
+        } catch (FileValidationException e) {
+            throw e;
+        } catch (IOException e) {
+            throw new FileValidationException("Failed to read file for validation", e);
+        }
+    }
+
     /**
      * Validates an uploaded file.
      *
@@ -154,7 +228,14 @@ public class FileValidationService {
             String detectedMimeType = null;
 
             for (MagicSignature sig : MAGIC_SIGNATURES) {
-                if (matchesMagicBytes(header, sig.magicBytes())) {
+                if (sig.magicBytes().length == 0) {
+                    // Text-based files with no magic bytes - allow if extension matches and bytes are non-binary
+                    if (isTextFile(file, sig.extension()) && isProbablyTextHeader(header, bytesRead)) {
+                        matched = true;
+                        detectedMimeType = sig.mimeType();
+                        break;
+                    }
+                } else if (matchesMagicBytes(header, sig.magicBytes())) {
                     // Special handling for ZIP-based formats (docx, xlsx, pptx, zip)
                     if (Arrays.equals(sig.magicBytes(), new byte[] {0x50, 0x4B, 0x03, 0x04})) {
                         // Need to inspect ZIP entries to distinguish
@@ -169,13 +250,6 @@ public class FileValidationService {
                         detectedMimeType = detectRiffBasedMimeType(header);
                         if (detectedMimeType != null) {
                             matched = true;
-                            break;
-                        }
-                    } else if (sig.magicBytes().length == 0) {
-                        // Text-based files with no magic bytes - allow if extension matches
-                        if (isTextFile(file, sig.extension())) {
-                            matched = true;
-                            detectedMimeType = sig.mimeType();
                             break;
                         }
                     } else {
@@ -258,6 +332,26 @@ public class FileValidationService {
     /**
      * Heuristic check for text-based files.
      */
+    private boolean isProbablyTextHeader(byte[] bytes, int length) {
+        if (length <= 0) {
+            return false;
+        }
+        // Reject obvious executable headers (PE MZ, ELF, Mach-O)
+        if (length >= 2 && bytes[0] == 0x4D && bytes[1] == 0x5A) {
+            return false;
+        }
+        if (length >= 4 && bytes[0] == 0x7F && bytes[1] == 0x45 && bytes[2] == 0x4C && bytes[3] == 0x46) {
+            return false;
+        }
+        for (int i = 0; i < length; i++) {
+            int b = bytes[i] & 0xFF;
+            if (b == 0x00) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private boolean isTextFile(MultipartFile file, String expectedExtension) {
         String originalFilename = file.getOriginalFilename();
         if (originalFilename != null) {

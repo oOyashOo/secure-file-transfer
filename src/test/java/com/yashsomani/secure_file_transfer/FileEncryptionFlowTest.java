@@ -63,11 +63,12 @@ class FileEncryptionFlowTest {
                 "Encrypted file should exist at " + encryptedPath);
 
         try {
-            // 2. Decrypt back to a stream (Phase 3 streaming path) and compare.
+            // 2. Decrypt back to a stream (Phase 3 streaming path + Phase 4 envelope DEK) and compare.
             ByteArrayOutputStream plaintext = new ByteArrayOutputStream();
             encryptionService.decryptFileToStream(
                     result.encryptedFilename(),
                     result.keyVersion(),
+                    result.wrappedDataKey(),
                     plaintext);
 
             assertArrayEquals(pdfContent, plaintext.toByteArray(),

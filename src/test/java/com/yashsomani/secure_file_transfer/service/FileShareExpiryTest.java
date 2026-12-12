@@ -6,6 +6,7 @@ import com.yashsomani.secure_file_transfer.FileMetadata;
 import com.yashsomani.secure_file_transfer.User;
 import com.yashsomani.secure_file_transfer.dto.FileShareResponse;
 import com.yashsomani.secure_file_transfer.entity.FileShare;
+import com.yashsomani.secure_file_transfer.exception.ShareExpiredException;
 import com.yashsomani.secure_file_transfer.repository.FileRepository;
 import com.yashsomani.secure_file_transfer.repository.FileShareRepository;
 import com.yashsomani.secure_file_transfer.repository.UserRepository;
@@ -126,7 +127,7 @@ class FileShareExpiryTest {
         fileShareRepository.saveAndFlush(entity);
 
         assertTrue(fileShareService.getSharedWithMe(recipient.getEmail()).isEmpty());
-        assertThrows(IllegalArgumentException.class, () ->
+        assertThrows(ShareExpiredException.class, () ->
                 fileShareService.getSharedFile(created.getShareId(), recipient.getEmail()));
 
         // Re-sharing after expiry should succeed

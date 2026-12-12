@@ -23,13 +23,15 @@ public class FileShareController {
         this.fileShareService = fileShareService;
     }
 
-    // Share a file with another user (with optional expiry)
     @PostMapping("/{fileId}")
     public ResponseEntity<FileShareResponse> shareFile(
             @PathVariable Long fileId,
             @RequestParam String recipientEmail,
             @RequestParam(required = false) String expiryPreset,
             @RequestParam(required = false) String expiresAt,
+            @RequestParam(required = false) String permission,
+            @RequestParam(required = false) Integer maxDownloads,
+            @RequestParam(defaultValue = "false") boolean friendsOnly,
             Authentication authentication) {
 
         LocalDateTime parsedExpiry = parseExpiryDateTime(expiresAt);
@@ -40,12 +42,41 @@ public class FileShareController {
                         recipientEmail,
                         authentication.getName(),
                         expiryPreset,
-                        parsedExpiry
+                        parsedExpiry,
+                        permission,
+                        maxDownloads,
+                        friendsOnly
                 )
         );
     }
 
-    // Files shared with the logged-in user
+    @PostMapping("/{fileId}/batch")
+    public ResponseEntity<List<FileShareResponse>> shareFileBatch(
+            @PathVariable Long fileId,
+            @RequestBody List<String> recipientEmails,
+            @RequestParam(required = false) String expiryPreset,
+            @RequestParam(required = false) String expiresAt,
+            @RequestParam(required = false) String permission,
+            @RequestParam(required = false) Integer maxDownloads,
+            @RequestParam(defaultValue = "false") boolean friendsOnly,
+            Authentication authentication) {
+
+        LocalDateTime parsedExpiry = parseExpiryDateTime(expiresAt);
+
+        return ResponseEntity.ok(
+                fileShareService.shareFileBatch(
+                        fileId,
+                        recipientEmails,
+                        authentication.getName(),
+                        expiryPreset,
+                        parsedExpiry,
+                        permission,
+                        maxDownloads,
+                        friendsOnly
+                )
+        );
+    }
+
     @GetMapping("/received")
     public ResponseEntity<List<FileShareResponse>> getSharedWithMe(
             Authentication authentication) {
@@ -55,7 +86,6 @@ public class FileShareController {
         );
     }
 
-    // Files shared by the logged-in user
     @GetMapping("/sent")
     public ResponseEntity<List<FileShareResponse>> getSharedByMe(
             Authentication authentication) {
@@ -65,7 +95,15 @@ public class FileShareController {
         );
     }
 
-    // Revoke a shared file
+    @GetMapping("/history")
+    public ResponseEntity<List<FileShareResponse>> getShareHistory(
+            Authentication authentication) {
+
+        return ResponseEntity.ok(
+                fileShareService.getShareHistory(authentication.getName())
+        );
+    }
+
     @DeleteMapping("/{shareId}")
     public ResponseEntity<String> revokeShare(
             @PathVariable Long shareId,
@@ -76,7 +114,7 @@ public class FileShareController {
         return ResponseEntity.ok("File sharing revoked successfully.");
     }
 
-    private LocalDateTime parseExpiryDateTime(String expiresAt) {
+    public static LocalDateTime parseExpiryDateTime(String expiresAt) {
         if (expiresAt == null || expiresAt.isBlank()) {
             return null;
         }

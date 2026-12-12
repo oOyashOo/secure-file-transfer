@@ -1,7 +1,7 @@
-
-package com.yashsomani.secure_file_transfer;
+package com.yashsomani.secure_file_transfer.controller;
 
 import com.yashsomani.secure_file_transfer.dto.NotificationResponse;
+import com.yashsomani.secure_file_transfer.dto.PageResponse;
 import com.yashsomani.secure_file_transfer.entity.AppNotification;
 import com.yashsomani.secure_file_transfer.service.NotificationService;
 
@@ -24,13 +24,11 @@ public class NotificationController {
         this.notificationService = notificationService;
     }
 
-    // Real-time SSE notification stream
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streamNotifications(Authentication authentication) {
         return notificationService.subscribe(authentication.getName());
     }
 
-    // Get all notifications
     @GetMapping
     public ResponseEntity<List<NotificationResponse>> getNotifications(
             Authentication authentication) {
@@ -44,40 +42,43 @@ public class NotificationController {
         return ResponseEntity.ok(notifications);
     }
 
-    // Get unread notification count
+    @GetMapping("/paged")
+    public ResponseEntity<PageResponse<NotificationResponse>> getNotificationsPaged(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            Authentication authentication) {
+
+        return ResponseEntity.ok(
+                notificationService.getNotificationsPaged(authentication.getName(), page, size)
+        );
+    }
+
     @GetMapping("/unread-count")
     public ResponseEntity<Map<String, Long>> getUnreadCount(
             Authentication authentication) {
 
-        long count = notificationService
-                .getUnreadCount(authentication.getName());
-
+        long count = notificationService.getUnreadCount(authentication.getName());
         return ResponseEntity.ok(Map.of("count", count));
     }
 
-    // Mark one notification as read
     @PatchMapping("/{id}/read")
     public ResponseEntity<Void> markAsRead(
             @PathVariable Long id,
             Authentication authentication) {
 
         notificationService.markAsRead(id, authentication.getName());
-
         return ResponseEntity.noContent().build();
     }
 
-    // Mark all notifications as read
     @PatchMapping("/read-all")
     public ResponseEntity<Void> markAllAsRead(
             Authentication authentication) {
 
         notificationService.markAllAsRead(authentication.getName());
-
         return ResponseEntity.noContent().build();
     }
 
     private NotificationResponse toResponse(AppNotification notification) {
-
         return new NotificationResponse(
                 notification.getId(),
                 notification.getType(),

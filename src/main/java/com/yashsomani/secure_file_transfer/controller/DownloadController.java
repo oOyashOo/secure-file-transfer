@@ -2,11 +2,12 @@ package com.yashsomani.secure_file_transfer.controller;
 
 import com.yashsomani.secure_file_transfer.FileEncryptionService;
 import com.yashsomani.secure_file_transfer.FileMetadata;
+import com.yashsomani.secure_file_transfer.exception.ShareExpiredException;
 import com.yashsomani.secure_file_transfer.service.FileService;
 import com.yashsomani.secure_file_transfer.service.FileShareService;
 import com.yashsomani.secure_file_transfer.service.SecurityLogService;
+import com.yashsomani.secure_file_transfer.service.VerifiedFileDeliveryService;
 
-import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -18,14 +19,13 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.util.HexFormat;
-import java.util.Locale;
+import java.util.List;
 import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 @RestController
 @RequestMapping("/api/files")
@@ -34,32 +34,24 @@ public class DownloadController {
     private static final org.slf4j.Logger logger =
             org.slf4j.LoggerFactory.getLogger(DownloadController.class);
 
-    private static final long MAX_PREVIEW_BYTES = 25L * 1024L * 1024L;
-    private static final Set<String> PREVIEW_IMAGE_TYPES = Set.of(
-            "image/png", "image/jpeg", "image/jpg", "image/gif", "image/webp", "image/bmp");
-    private static final Set<String> PREVIEW_TEXT_TYPES = Set.of(
-            "application/json", "application/xml", "application/javascript", "application/x-yaml");
-    private static final Set<String> PREVIEW_TEXT_EXTENSIONS = Set.of(
-            "txt", "md", "json", "csv", "log", "xml", "yaml", "yml",
-            "java", "py", "js", "ts", "css", "html", "sql", "properties", "sh", "bat");
-    private static final Set<String> PREVIEW_IMAGE_EXTENSIONS = Set.of(
-            "png", "jpg", "jpeg", "gif", "webp", "bmp");
-
     private final FileService fileService;
     private final FileEncryptionService encryptionService;
     private final FileShareService fileShareService;
     private final SecurityLogService securityLogService;
+    private final VerifiedFileDeliveryService deliveryService;
 
     public DownloadController(
             FileService fileService,
             FileEncryptionService encryptionService,
             FileShareService fileShareService,
-            SecurityLogService securityLogService) {
+            SecurityLogService securityLogService,
+            VerifiedFileDeliveryService deliveryService) {
 
         this.fileService = fileService;
         this.encryptionService = encryptionService;
         this.fileShareService = fileShareService;
         this.securityLogService = securityLogService;
+        this.deliveryService = deliveryService;
     }
 
     @PostMapping("/{fileId}/download")
@@ -68,42 +60,15 @@ public class DownloadController {
             Authentication authentication) {
 
         try {
-            FileMetadata metadata = fileService.getOwnedFile(
-                    fileId,
-                    authentication.getName());
-
-            MediaType contentType = parseContentType(metadata.getContentType());
-
-            ContentDisposition disposition = ContentDisposition.attachment()
-                    .filename(metadata.getOriginalFilename(), StandardCharsets.UTF_8)
-                    .build();
-
-            StreamingResponseBody streamingBody = outputStream -> {
-                try {
-                    encryptionService.decryptFileToStream(
-                            metadata.getEncryptedFilename(),
-                            metadata.getKeyVersion(),
-                            outputStream);
-                } catch (Exception e) {
-                    logger.warn("Decryption failed for fileId={}: {}", fileId, e.getMessage());
-                    throw new IOException("Decryption failed", e);
-                }
-            };
-
-            securityLogService.logActivity(
+            FileMetadata metadata = fileService.getOwnedFile(fileId, authentication.getName());
+            return deliveryService.streamDownload(
+                    metadata,
                     authentication.getName(),
-                    "FILE_DOWNLOAD",
-                    "Downloaded \"" + metadata.getOriginalFilename() + "\" (File ID: " + fileId + ")",
-                    "SUCCESS");
-
-            return ResponseEntity.ok()
-                    .contentType(contentType)
-                    .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
-                    .body(streamingBody);
-
+                    "Downloaded \"" + metadata.getOriginalFilename() + "\" (File ID: " + fileId + ")");
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
         } catch (Exception e) {
+            logger.warn("Download failed for fileId={}: {}", fileId, e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
@@ -114,42 +79,19 @@ public class DownloadController {
             Authentication authentication) {
 
         try {
-            FileMetadata metadata = fileShareService.getSharedFile(
-                    shareId,
-                    authentication.getName());
-
-            MediaType contentType = parseContentType(metadata.getContentType());
-
-            ContentDisposition disposition = ContentDisposition.attachment()
-                    .filename(metadata.getOriginalFilename(), StandardCharsets.UTF_8)
-                    .build();
-
-            StreamingResponseBody streamingBody = outputStream -> {
-                try {
-                    encryptionService.decryptFileToStream(
-                            metadata.getEncryptedFilename(),
-                            metadata.getKeyVersion(),
-                            outputStream);
-                } catch (Exception e) {
-                    logger.warn("Decryption failed for shareId={}: {}", shareId, e.getMessage());
-                    throw new IOException("Decryption failed", e);
-                }
-            };
-
-            securityLogService.logActivity(
+            FileMetadata metadata = fileShareService.getSharedFileForDownload(shareId, authentication.getName());
+            return deliveryService.streamDownload(
+                    metadata,
                     authentication.getName(),
-                    "FILE_DOWNLOAD",
-                    "Downloaded shared file \"" + metadata.getOriginalFilename() + "\" (Share ID: " + shareId + ")",
-                    "SUCCESS");
-
-            return ResponseEntity.ok()
-                    .contentType(contentType)
-                    .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
-                    .body(streamingBody);
-
+                    "Downloaded shared file \"" + metadata.getOriginalFilename() + "\" (Share ID: " + shareId + ")");
+        } catch (ShareExpiredException e) {
+            return ResponseEntity.status(HttpStatus.GONE).build();
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
         } catch (Exception e) {
+            logger.warn("Shared download failed for shareId={}: {}", shareId, e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
@@ -159,15 +101,11 @@ public class DownloadController {
             @PathVariable Long fileId,
             Authentication authentication) {
         try {
-            FileMetadata metadata = fileService.getOwnedFile(
-                    fileId,
-                    authentication.getName());
-
-            return buildPreviewResponse(
+            FileMetadata metadata = fileService.getOwnedFile(fileId, authentication.getName());
+            return deliveryService.buildPreview(
                     metadata,
                     authentication.getName(),
                     "Previewed \"" + metadata.getOriginalFilename() + "\" (File ID: " + fileId + ")");
-
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
         } catch (Exception e) {
@@ -180,15 +118,13 @@ public class DownloadController {
             @PathVariable Long shareId,
             Authentication authentication) {
         try {
-            FileMetadata metadata = fileShareService.getSharedFile(
-                    shareId,
-                    authentication.getName());
-
-            return buildPreviewResponse(
+            FileMetadata metadata = fileShareService.getSharedFile(shareId, authentication.getName(), true);
+            return deliveryService.buildPreview(
                     metadata,
                     authentication.getName(),
                     "Previewed shared file \"" + metadata.getOriginalFilename() + "\" (Share ID: " + shareId + ")");
-
+        } catch (ShareExpiredException e) {
+            return ResponseEntity.status(HttpStatus.GONE).build();
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
         } catch (Exception e) {
@@ -196,119 +132,76 @@ public class DownloadController {
         }
     }
 
-    private ResponseEntity<Resource> buildPreviewResponse(
-            FileMetadata metadata,
-            String actorEmail,
-            String logDetails) throws Exception {
-
-        if (metadata.getFileSize() != null && metadata.getFileSize() > MAX_PREVIEW_BYTES) {
-            return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).build();
+    @PostMapping("/bulk-download")
+    public ResponseEntity<StreamingResponseBody> bulkDownload(
+            @RequestBody List<Long> fileIds,
+            Authentication authentication) {
+        if (fileIds == null || fileIds.isEmpty()) {
+            return ResponseEntity.badRequest().build();
         }
+        String email = authentication.getName();
+        List<FileMetadata> files = fileIds.stream()
+                .distinct()
+                .map(id -> fileService.getOwnedFile(id, email))
+                .toList();
 
-        MediaType previewType = resolvePreviewMediaType(
-                metadata.getContentType(),
-                metadata.getOriginalFilename());
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename("securevault-bundle.zip", StandardCharsets.UTF_8)
+                .build();
 
-        if (previewType == null) {
-            return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).build();
-        }
-
-        Path tempDecrypted = encryptionService.decryptToTemporaryFile(
-                metadata.getEncryptedFilename(),
-                metadata.getKeyVersion());
-
-        try {
-            if (!verifySha256(tempDecrypted, metadata.getSha256Hash())) {
-                return ResponseEntity.status(422).build();
+        StreamingResponseBody body = outputStream -> {
+            try (ZipOutputStream zipOut = new ZipOutputStream(outputStream)) {
+                Set<String> usedNames = new java.util.HashSet<>();
+                for (FileMetadata meta : files) {
+                    Path temp = null;
+                    try {
+                        temp = encryptionService.decryptToTemporaryFile(
+                                meta.getEncryptedFilename(), meta.getKeyVersion(), meta.getWrappedDataKey());
+                        if (!deliveryService.verifySha256(temp, meta.getSha256Hash())) {
+                            throw new IOException("Integrity check failed for " + meta.getOriginalFilename());
+                        }
+                        String entryName = uniqueZipName(meta.getOriginalFilename(), usedNames);
+                        zipOut.putNextEntry(new ZipEntry(entryName));
+                        Files.copy(temp, zipOut);
+                        zipOut.closeEntry();
+                        fileService.recordDownload(meta);
+                    } catch (Exception e) {
+                        throw new IOException("Bulk download failed", e);
+                    } finally {
+                        if (temp != null) {
+                            Files.deleteIfExists(temp);
+                        }
+                    }
+                }
+                zipOut.finish();
             }
-
-            byte[] bytes = Files.readAllBytes(tempDecrypted);
-            Resource resource = new ByteArrayResource(bytes);
-
-            ContentDisposition disposition = ContentDisposition.inline()
-                    .filename(metadata.getOriginalFilename(), StandardCharsets.UTF_8)
-                    .build();
-
             securityLogService.logActivity(
-                    actorEmail,
-                    "FILE_PREVIEW",
-                    logDetails,
+                    email,
+                    "FILE_BULK_DOWNLOAD",
+                    "Downloaded " + files.size() + " file(s) as ZIP archive",
                     "SUCCESS");
+        };
 
-            return ResponseEntity.ok()
-                    .contentType(previewType)
-                    .header("X-Content-Type-Options", "nosniff")
-                    .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
-                    .body(resource);
-        } finally {
-            Files.deleteIfExists(tempDecrypted);
-        }
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("application/zip"))
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .body(body);
     }
 
-    private MediaType resolvePreviewMediaType(String contentType, String filename) {
-        String ct = contentType == null ? "" : contentType.trim().toLowerCase(Locale.ROOT);
-        int semi = ct.indexOf(';');
-        if (semi != -1) {
-            ct = ct.substring(0, semi).trim();
-        }
-
-        String ext = "";
-        if (filename != null) {
-            int dot = filename.lastIndexOf('.');
-            if (dot != -1 && dot < filename.length() - 1) {
-                ext = filename.substring(dot + 1).toLowerCase(Locale.ROOT);
+    private String uniqueZipName(String name, Set<String> used) {
+        String base = (name == null || name.isBlank()) ? "file" : name;
+        String candidate = base;
+        int counter = 1;
+        while (!used.add(candidate)) {
+            int dot = base.lastIndexOf('.');
+            if (dot > 0) {
+                candidate = base.substring(0, dot) + " (" + counter + ")" + base.substring(dot);
+            } else {
+                candidate = base + " (" + counter + ")";
             }
+            counter++;
         }
-
-        if ("application/pdf".equals(ct) || "pdf".equals(ext)) {
-            return MediaType.APPLICATION_PDF;
-        }
-
-        if (PREVIEW_IMAGE_TYPES.contains(ct)) {
-            return MediaType.parseMediaType(ct);
-        }
-        if (PREVIEW_IMAGE_EXTENSIONS.contains(ext)) {
-            return switch (ext) {
-                case "png" -> MediaType.IMAGE_PNG;
-                case "gif" -> MediaType.IMAGE_GIF;
-                case "webp" -> MediaType.parseMediaType("image/webp");
-                case "bmp" -> MediaType.parseMediaType("image/bmp");
-                default -> MediaType.IMAGE_JPEG;
-            };
-        }
-
-        if (ct.startsWith("text/") || PREVIEW_TEXT_TYPES.contains(ct) || PREVIEW_TEXT_EXTENSIONS.contains(ext)) {
-            return new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8);
-        }
-
-        return null;
-    }
-
-    private boolean verifySha256(Path filePath, String expectedHash) throws Exception {
-        if (expectedHash == null || expectedHash.isBlank()) {
-            return true;
-        }
-
-        MessageDigest digest = MessageDigest.getInstance("SHA-256");
-        try (InputStream inputStream = Files.newInputStream(filePath)) {
-            byte[] buffer = new byte[8192];
-            int bytesRead;
-            while ((bytesRead = inputStream.read(buffer)) != -1) {
-                digest.update(buffer, 0, bytesRead);
-            }
-        }
-
-        String actualHash = HexFormat.of().formatHex(digest.digest());
-        return MessageDigest.isEqual(
-                expectedHash.getBytes(StandardCharsets.US_ASCII),
-                actualHash.getBytes(StandardCharsets.US_ASCII));
-    }
-
-    private MediaType parseContentType(String contentType) {
-        try {
-            return MediaType.parseMediaType(contentType);
-        } catch (Exception e) {
-            return MediaType.APPLICATION_OCTET_STREAM;
-        }
+        return candidate;
     }
 }

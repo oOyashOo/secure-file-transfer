@@ -1,1 +1,58 @@
-Hello Secure File Transfer
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#080d0a">
+    <title>SecureVault | Enterprise Encrypted File Platform</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body class="centered-page">
+<a href="#mainContent" class="skip-link">Skip to content</a>
+
+<main id="mainContent" class="hero-card">
+    <div class="brand" style="margin-bottom:0;">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <span>Secure<span class="brand-accent">Vault</span>.</span>
+    </div>
+
+    <div class="hero-kicker">AES-256-GCM ENVELOPE ENCRYPTION &middot; ZERO-TRUST ACCESS</div>
+
+    <h1>Store, verify &amp; share files<br><span>with cryptographic control.</span></h1>
+    <p class="hero-lead">
+        Every file is encrypted with a unique 256-bit data key, verified with SHA-256 integrity
+        checks, protected by TOTP two-factor authentication, and shared via time-bound,
+        revocable permissions and QR links.
+    </p>
+
+    <div class="cta-row">
+        <a class="button button-primary" href="/login.html">Sign In to Workspace &#8599;</a>
+        <a class="button button-secondary" href="/register.html">Create Account</a>
+    </div>
+
+    <div class="pillars-grid">
+        <article class="pillar-card">
+            <strong>Envelope Encryption</strong>
+            <small>Per-file AES-256-GCM DEKs wrapped by versioned KEKs with instant key rotation.</small>
+        </article>
+        <article class="pillar-card">
+            <strong>Controlled Sharing</strong>
+            <small>Expiring links, one-time downloads, password protection, QR codes, and view-only mode.</small>
+        </article>
+        <article class="pillar-card">
+            <strong>Audit &amp; 2FA Security</strong>
+            <small>Encrypted TOTP secrets, recovery codes, active session control, and real-time alerts.</small>
+        </article>
+    </div>
+</main>
+
+<script>
+fetch("/api/auth/me", { credentials: "same-origin" })
+    .then((res) => { if (res.ok) window.location.replace("/upload.html"); })
+    .catch(() => {});
+</script>
+</body>
+</html>

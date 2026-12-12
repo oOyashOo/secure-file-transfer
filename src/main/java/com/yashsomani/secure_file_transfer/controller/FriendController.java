@@ -1,6 +1,7 @@
-package com.yashsomani.secure_file_transfer;
+package com.yashsomani.secure_file_transfer.controller;
 
 import com.yashsomani.secure_file_transfer.dto.FriendRequestResponse;
+import com.yashsomani.secure_file_transfer.dto.PageResponse;
 import com.yashsomani.secure_file_transfer.dto.UserSummaryResponse;
 import com.yashsomani.secure_file_transfer.entity.FriendRequest;
 import com.yashsomani.secure_file_transfer.service.FriendService;
@@ -99,6 +100,37 @@ public class FriendController {
                 .toList();
 
         return ResponseEntity.ok(friends);
+    }
+
+    @GetMapping("/paged")
+    public ResponseEntity<PageResponse<UserSummaryResponse>> getFriendsPaged(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            Authentication authentication) {
+
+        List<UserSummaryResponse> all = friendService.getFriends(authentication.getName())
+                .stream()
+                .map(user -> new UserSummaryResponse(
+                        user.getId(),
+                        user.getUsername(),
+                        user.getEmail()))
+                .toList();
+
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(100, Math.max(1, size));
+        int fromIndex = Math.min(safePage * safeSize, all.size());
+        int toIndex = Math.min(fromIndex + safeSize, all.size());
+        int totalPages = all.isEmpty() ? 0 : (int) Math.ceil((double) all.size() / safeSize);
+
+        return ResponseEntity.ok(new PageResponse<>(
+                all.subList(fromIndex, toIndex),
+                safePage,
+                safeSize,
+                all.size(),
+                totalPages,
+                toIndex < all.size(),
+                safePage > 0
+        ));
     }
 
     @DeleteMapping("/{friendId}")

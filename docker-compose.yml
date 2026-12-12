@@ -1,0 +1,63 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: securevault-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-secure_file_transfer}
+      MYSQL_USER: ${DB_USERNAME:-securevault}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: securevault-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      DB_URL: jdbc:mysql://mysql:3306/${DB_NAME:-secure_file_transfer}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USERNAME: ${DB_USERNAME:-securevault}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      APP_AUTH_EXPOSE_DEV_TOKENS: ${APP_AUTH_EXPOSE_DEV_TOKENS:-false}
+      APP_AUTH_REQUIRE_EMAIL_VERIFICATION: ${APP_AUTH_REQUIRE_EMAIL_VERIFICATION:-false}
+      APP_MALWARE_SCAN_ENABLED: ${APP_MALWARE_SCAN_ENABLED:-false}
+      CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
+      CLAMAV_PORT: ${CLAMAV_PORT:-3310}
+      APP_STORAGE_QUOTA_BYTES: ${APP_STORAGE_QUOTA_BYTES:-1073741824}
+      APP_SECURITY_TRUST_PROXY_HEADERS: ${APP_SECURITY_TRUST_PROXY_HEADERS:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+    volumes:
+      - vault_keys:/app/keys
+      - vault_encrypted:/app/encrypted-uploads
+      - vault_decrypted:/app/decrypted-uploads
+      - vault_chunks:/app/chunk-uploads
+
+  clamav:
+    image: clamav/clamav:stable
+    container_name: securevault-clamav
+    profiles: ["clamav"]
+    restart: unless-stopped
+    volumes:
+      - clamav_db:/var/lib/clamav
+
+volumes:
+  mysql_data:
+  vault_keys:
+  vault_encrypted:
+  vault_decrypted:
+  vault_chunks:
+  clamav_db:

@@ -8,8 +8,12 @@ spring:
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:CHANGE_ME}
 
-# Master key used to protect encryption data-keys at rest (Phase 5+).
-# Generate with: openssl rand -base64 32
 app:
   encryption:
     master-key: ${APP_ENCRYPTION_MASTER_KEY:CHANGE_ME}
+  security:
+    trust-proxy-headers: false
+    max-failed-logins: 5
+    lockout-minutes: 15
+  storage:
+    quota-bytes: 1073741824

@@ -1,298 +1,70 @@
-# Secure File Transfer System
+# SecureVault — Enterprise Encrypted File Storage & Sharing Platform
 
-A secure web-based file transfer application built with **Java and Spring Boot**. The system allows authenticated users to upload, encrypt, store, download, delete, and share files through a web interface.
-
-The project focuses on **authentication, access control, AES-256 file encryption, secure key handling, and controlled file sharing**.
+SecureVault is an enterprise-oriented Spring Boot + MySQL secure file transfer and storage platform featuring per-file AES-256-GCM envelope encryption, key rotation, TOTP two-factor authentication, expiring & download-capped sharing links with QR codes, chunked uploads, versioning, folders, real-time SSE notifications, security audit logging, and storage analytics.
 
 ---
 
-## Features
+## Key Features
 
-- User registration and login
-- Authentication and authorization
-- Secure file upload and download
-- File deletion and metadata management
-- File type and size validation
-- **AES-256 file encryption**
-- Separate encryption key management
-- User-to-user file sharing
-- Access validation for shared files
-- Support for documents, images, audio, video and other supported files
-- Configurable upload limit up to **500 MB**
-- Web-based frontend
-- MySQL-based persistent storage
+- **Envelope Cryptography & Integrity:**
+  - Every upload receives a fresh 256-bit DEK (`AES/GCM/NoPadding`, random 12-byte IV), wrapped with an active versioned Key Encryption Key (`kek-vN`) stored outside the web root (`keys/`).
+  - Seamless backward compatibility with legacy `v1`/`v2` encrypted files.
+  - Non-destructive KEK rotation (`POST /api/security/keys/rotate`) re-wraps DEKs without re-encrypting ciphertext payloads.
+  - Pre-streaming integrity verification: AES-GCM authentication tag and SHA-256 checksum are verified before releasing download or preview bytes.
+- **Authentication, 2FA & Session Governance:**
+  - Strong password policy + BCrypt hashing, sliding-window login rate limiting (`429`), and temporary account lockout (`423`).
+  - TOTP 2FA with headless ZXing SVG QR codes, AES-256-GCM encrypted secrets (`ENC:v1:`), and BCrypt single-use recovery codes.
+  - Profile management, email verification tokens, password reset flow, active session tracking, and remote/all-device sign-out.
+- **File Management & Preview:**
+  - Drag-and-drop multi-file uploads, resumable chunked uploads for large files (`/api/upload/chunk/*`), SHA-256 duplicate checks, and optional ClamAV `INSTREAM` scanning hook.
+  - Virtual folders, search/filter/sort/pagination, grid/list views, file versioning & restore, soft-delete Trash recovery, and bulk ZIP export.
+  - Safe inline previews for PDFs, images, and text files with CSP & `nosniff` security headers.
+- **Controlled Sharing & Trusted Friends Network:**
+  - Bidirectional friend requests, user search, paginated friends list, and optional `friendsOnly` share enforcement (friendship never grants automatic file access).
+  - Batch recipient sharing with `VIEW_ONLY` or `DOWNLOAD` permissions, expiry presets (`1H`, `24H`, `7D`, custom), download caps, instant revocation, and share history.
+  - Tokenized public share links (hashed SHA-256 in DB) with optional passwords, expiry, download limits, QR codes, and a standalone `/share-link.html` portal.
+- **Observability, Real-Time Alerts & Analytics:**
+  - Real-time SSE notification inbox (`/api/notifications/stream`) + paginated Notification Center.
+  - SQL-aggregated Storage Analytics dashboard (quota usage, category breakdown, 7-day upload/download trends, top downloaded files).
+  - Immutable security audit log timeline with proxy header protection.
 
 ---
 
 ## Technology Stack
 
-| Component | Technology |
-|---|---|
-| Backend | Java, Spring Boot |
-| Web Layer | Spring MVC |
-| Security | Spring Security |
-| Database | MySQL |
-| ORM | Hibernate / JPA |
-| Frontend | HTML, CSS, JavaScript |
-| Build Tool | Maven |
-| Encryption | AES-256 |
-| Version Control | Git / GitHub |
+- **Backend:** Java 25, Spring Boot 4.1.2, Spring Security, Spring Data JPA / Hibernate 7.4, Jakarta Validation, ZXing 3.5.3
+- **Database:** MySQL 8.x
+- **Frontend:** Vanilla HTML5, CSS3 (dark charcoal/emerald SaaS UI), ES2022 JavaScript
+- **DevOps:** Docker multi-stage image, `docker-compose.yml`, GitHub Actions CI
 
 ---
 
-## System Architecture
+## Prerequisites & Quick Start
 
-The application follows a layered architecture where controllers handle requests, services implement business logic, security components handle access and encryption, and repositories communicate with MySQL.
+1. Ensure **Java 25** and **MySQL 8.x** are installed and create database `secure_file_transfer`.
+2. Copy [`src/main/resources/application-local.yml.example`](file:///d:/SFT/secure-file-transfer/src/main/resources/application-local.yml.example) to `application-local.yml` and set your MySQL username and password.
+3. Run the application:
+   - Windows: `.\mvnw.cmd spring-boot:run`
+   - Linux/macOS: `./mvnw spring-boot:run`
+4. Open `http://localhost:8080`.
 
-![System Architecture](docs/diagrams/system-architecture.png)
+### Docker Deployment
+1. Copy `.env.example` to `.env` and configure secrets.
+2. Run: `docker compose up --build -d`
 
----
-
-## Secure File Transfer Flow
-
-### Upload
-
-```text
-User
- │
- ▼
-Authentication
- │
- ▼
-File Upload
- │
- ▼
-Validation
- │
- ▼
-AES-256 Encryption
- │
- ▼
-Encrypted File Storage
- │
- ▼
-Metadata → MySQL
-```
-
-### Download
-
-```text
-User
- │
- ▼
-Authentication
- │
- ▼
-Access Validation
- │
- ▼
-Encrypted File
- │
- ▼
-Decryption
- │
- ▼
-File Download
-```
-
-![File Transfer Flow](docs/diagrams/file-transfer-flow.png)
+### Running Tests
+- Windows: `.\mvnw.cmd clean compile` then `.\mvnw.cmd test`
+- Linux/macOS: `./mvnw clean compile` then `./mvnw test`
 
 ---
 
-## Encryption & Key Management
+## Detailed Documentation
 
-Files are protected using an **AES-256 based encryption layer** before secure storage.
-
-Encryption keys are handled separately through a dedicated key-storage abstraction.
-
-```text
-File
- │
- ▼
-FileEncryptionService
- │
- ▼
-AES-256
- │
- ▼
-Encrypted File
- │
- ▼
-Storage
-```
-
-```text
-KeyStorageProvider
-        │
-        ▼
-FileSystemKeyStorageProvider
-        │
-        ▼
-Encryption Key
-```
-
-![Encryption and Key Management](docs/diagrams/encryption-key-management.png)
-
----
-
-## File Sharing
-
-A user can share a file with another registered user.
-
-```text
-Owner
- │
- ▼
-Select File
- │
- ▼
-Select Recipient
- │
- ▼
-Create Share
- │
- ▼
-Permission Validation
- │
- ▼
-Recipient Access
-```
-
-The sharing layer maintains the relationship between the file, owner and recipient.
-
-### QR Sharing
-
-QR-based sharing can be used to provide a controlled share reference.
-
-The QR code should contain a **temporary/controlled reference**, not the actual file or encryption key.
-
-![File Sharing and QR Flow](docs/diagrams/file-sharing-qr-flow.png)
-
----
-
-## Database
-
-MySQL stores application data such as users, file metadata and sharing information. File contents are handled separately by the file-storage layer.
-
-![Database ER Diagram](docs/diagrams/database-erd.png)
-
----
-
-## Project Structure
-
-```text
-secure-file-transfer/
-├── src/
-│   ├── main/
-│   │   ├── java/
-│   │   │   └── com/yashsomani/secure_file_transfer/
-│   │   │       ├── controller/
-│   │   │       ├── service/
-│   │   │       ├── repository/
-│   │   │       ├── security/
-│   │   │       ├── entity/
-│   │   │       └── dto/
-│   │   └── resources/
-│   │       └── static/
-│   │
-├── docs/
-│   └── diagrams/
-│
-├── pom.xml
-├── mvnw
-├── mvnw.cmd
-└── README.md
-```
-
----
-
-## Configuration
-
-Create the MySQL database:
-
-```sql
-CREATE DATABASE secure_file_transfer;
-```
-
-Configure local database credentials:
-
-```properties
-spring.datasource.url=jdbc:mysql://localhost:3306/secure_file_transfer
-spring.datasource.username=YOUR_USERNAME
-spring.datasource.password=YOUR_PASSWORD
-
-spring.servlet.multipart.max-file-size=500MB
-spring.servlet.multipart.max-request-size=510MB
-```
-
-**Do not commit database passwords, encryption keys or other secrets to GitHub.**
-
----
-
-## Running the Project
-
-### Windows
-
-```powershell
-mvnw.cmd spring-boot:run
-```
-
-### Linux / macOS
-
-```bash
-./mvnw spring-boot:run
-```
-
-Run tests with:
-
-```bash
-mvnw.cmd test
-```
-
----
-
-## Security
-
-The project uses multiple security layers:
-
-- Authentication before protected operations
-- Authorization for file access
-- File ownership validation
-- Shared-file permission validation
-- File size/type validation
-- AES-256 encryption
-- Separate encryption-key handling
-- Local secret/configuration protection
-
-For production deployment, additional controls such as **HTTPS, rate limiting, audit logging, malware scanning, external key management and secure object storage** can be added.
-
----
-
-## Future Improvements
-
-- QR-based secure sharing
-- Expiring share links
-- Share revocation
-- One-time download links
-- File integrity/checksum verification
-- Audit logging
-- HTTPS deployment
-- Docker deployment
-- Cloud object storage
-- External Key Management Service
-- Large-file streaming and resumable uploads
-
----
-
-## Project Status
-
-Academic project focused on implementing a practical secure file transfer system using **Spring Boot, MySQL and AES-256 encryption**, with authenticated file management and controlled file sharing.
-
----
-
-## Author
-
-**Yash Somani**  
-Information Technology
-
-GitHub: [oOyashOo](https://github.com/oOyashOo)
+- [`docs/PROJECT_AUDIT.md`](file:///d:/SFT/secure-file-transfer/docs/PROJECT_AUDIT.md) — Codebase audit & post-implementation resolution report
+- [`docs/ARCHITECTURE.md`](file:///d:/SFT/secure-file-transfer/docs/ARCHITECTURE.md) — Layered design, auth flows, streaming pipeline
+- [`docs/ENCRYPTION_DESIGN.md`](file:///d:/SFT/secure-file-transfer/docs/ENCRYPTION_DESIGN.md) — Envelope DEK/KEK encryption, backward compatibility, key rotation
+- [`docs/SECURITY.md`](file:///d:/SFT/secure-file-transfer/docs/SECURITY.md) — Security controls, header policy, threat mitigation
+- [`docs/DATABASE_SCHEMA.md`](file:///d:/SFT/secure-file-transfer/docs/DATABASE_SCHEMA.md) & [`src/main/resources/db/migration/V1__baseline_schema.sql`](file:///d:/SFT/secure-file-transfer/src/main/resources/db/migration/V1__baseline_schema.sql) — 13-table MySQL schema & indexes
+- [`docs/API_DOCUMENTATION.md`](file:///d:/SFT/secure-file-transfer/docs/API_DOCUMENTATION.md) — Complete REST & SSE endpoint reference
+- [`docs/DEPLOYMENT.md`](file:///d:/SFT/secure-file-transfer/docs/DEPLOYMENT.md) — Local, Docker, environment variable, and backup operations
+- [`docs/TESTING.md`](file:///d:/SFT/secure-file-transfer/docs/TESTING.md) — Unit, MockMvc integration, and security test coverage

@@ -1,5 +1,6 @@
 package com.yashsomani.secure_file_transfer;
 
+import com.yashsomani.secure_file_transfer.security.SessionTrackingFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -10,6 +11,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.header.HeaderWriter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -43,7 +45,9 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            SessionTrackingFilter sessionTrackingFilter) throws Exception {
 
         http
             // CSRF disabled for REST API with same-origin session auth.
@@ -68,15 +72,20 @@ public class SecurityConfig {
                     "/register.html",
                     "/upload.html",
                     "/friends.html",
+                    "/share-link.html",
                     "/style.css",
                     "/api/hello",
                     "/api/auth/register",
                     "/api/auth/login",
-                    "/api/auth/login/verify-2fa"
+                    "/api/auth/login/verify-2fa",
+                    "/api/auth/verify-email",
+                    "/api/auth/password-reset/**",
+                    "/api/share-links/public/**"
                 ).permitAll()
 
                 .anyRequest().authenticated()
             )
+            .addFilterBefore(sessionTrackingFilter, AuthorizationFilter.class)
 
             // Defense-in-depth security headers for the application.
             .headers(headers -> headers

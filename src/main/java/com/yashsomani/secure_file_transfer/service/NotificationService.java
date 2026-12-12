@@ -2,10 +2,14 @@ package com.yashsomani.secure_file_transfer.service;
 
 import com.yashsomani.secure_file_transfer.User;
 import com.yashsomani.secure_file_transfer.dto.NotificationResponse;
+import com.yashsomani.secure_file_transfer.dto.PageResponse;
 import com.yashsomani.secure_file_transfer.entity.AppNotification;
 import com.yashsomani.secure_file_transfer.repository.NotificationRepository;
 import com.yashsomani.secure_file_transfer.repository.UserRepository;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -16,6 +20,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -35,6 +40,7 @@ public class NotificationService {
         this.userRepository = userRepository;
     }
 
+    @PreAuthorize("authentication.name == #email")
     public SseEmitter subscribe(String email) {
         String key = normalizeEmail(email);
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
@@ -58,7 +64,7 @@ public class NotificationService {
         return emitter;
     }
 
-    // Create notification and push over real-time SSE stream
+    @Transactional
     public void createNotification(
             String recipientEmail,
             String type,
@@ -66,21 +72,14 @@ public class NotificationService {
 
         User recipient = userRepository.findByEmail(recipientEmail)
                 .orElseThrow(() ->
-                        new RuntimeException("Recipient not found"));
+                        new NoSuchElementException("Recipient not found"));
 
         AppNotification notification =
                 new AppNotification(recipient, type, message);
 
         AppNotification saved = notificationRepository.save(notification);
 
-        NotificationResponse payload = new NotificationResponse(
-                saved.getId(),
-                saved.getType(),
-                saved.getMessage(),
-                saved.isRead(),
-                saved.getCreatedAt()
-        );
-
+        NotificationResponse payload = toResponse(saved);
         String targetKey = normalizeEmail(recipient.getEmail());
 
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -95,47 +94,53 @@ public class NotificationService {
         }
     }
 
-    // Get all notifications
     @Transactional(readOnly = true)
+    @PreAuthorize("authentication.name == #email")
     public List<AppNotification> getNotifications(String email) {
-
         User user = getUser(email);
-
         return notificationRepository
-                .findByRecipientOrderByCreatedAtDesc(user);
+                .findTop100ByRecipientOrderByCreatedAtDesc(user);
     }
 
-    // Get unread notification count
-    public long getUnreadCount(String email) {
-
+    @Transactional(readOnly = true)
+    @PreAuthorize("authentication.name == #email")
+    public PageResponse<NotificationResponse> getNotificationsPaged(String email, int page, int size) {
         User user = getUser(email);
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(100, Math.max(1, size));
+        Page<AppNotification> result = notificationRepository
+                .findByRecipientOrderByCreatedAtDesc(user, PageRequest.of(safePage, safeSize));
+        return PageResponse.from(result.map(this::toResponse));
+    }
 
+    @Transactional(readOnly = true)
+    @PreAuthorize("authentication.name == #email")
+    public long getUnreadCount(String email) {
+        User user = getUser(email);
         return notificationRepository
                 .countByRecipientAndIsReadFalse(user);
     }
 
-    // Mark a notification as read
     @Transactional
+    @PreAuthorize("authentication.name == #email")
     public void markAsRead(Long notificationId, String email) {
-
         User user = getUser(email);
 
         AppNotification notification =
                 notificationRepository.findById(notificationId)
                         .orElseThrow(() ->
-                                new RuntimeException("Notification not found"));
+                                new NoSuchElementException("Notification not found"));
 
         if (!notification.getRecipient().getId().equals(user.getId())) {
-            throw new RuntimeException("Unauthorized notification access");
+            throw new SecurityException("Unauthorized notification access");
         }
 
         notification.setRead(true);
     }
 
-    // Mark all notifications as read
     @Transactional
+    @PreAuthorize("authentication.name == #email")
     public void markAllAsRead(String email) {
-
         User user = getUser(email);
 
         List<AppNotification> notifications =
@@ -143,6 +148,16 @@ public class NotificationService {
                         .findByRecipientAndIsReadFalseOrderByCreatedAtDesc(user);
 
         notifications.forEach(notification -> notification.setRead(true));
+    }
+
+    private NotificationResponse toResponse(AppNotification notification) {
+        return new NotificationResponse(
+                notification.getId(),
+                notification.getType(),
+                notification.getMessage(),
+                notification.isRead(),
+                notification.getCreatedAt()
+        );
     }
 
     private void dispatchToEmitters(String key, NotificationResponse payload) {
@@ -177,9 +192,8 @@ public class NotificationService {
     }
 
     private User getUser(String email) {
-
         return userRepository.findByEmail(email)
                 .orElseThrow(() ->
-                        new RuntimeException("User not found"));
+                        new NoSuchElementException("User not found"));
     }
 }

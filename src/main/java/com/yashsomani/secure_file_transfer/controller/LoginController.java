@@ -3,13 +3,18 @@ package com.yashsomani.secure_file_transfer.controller;
 import com.yashsomani.secure_file_transfer.User;
 import com.yashsomani.secure_file_transfer.repository.UserRepository;
 import com.yashsomani.secure_file_transfer.security.UserPrincipal;
+import com.yashsomani.secure_file_transfer.service.AccountSecurityService;
+import com.yashsomani.secure_file_transfer.service.LoginRateLimiterService;
+import com.yashsomani.secure_file_transfer.service.SecretEncryptionService;
 import com.yashsomani.secure_file_transfer.service.SecurityLogService;
+import com.yashsomani.secure_file_transfer.service.SessionManagementService;
 import com.yashsomani.secure_file_transfer.service.TotpService;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -23,6 +28,8 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Locale;
 import java.util.Map;
 
 @RestController
@@ -38,7 +45,12 @@ public class LoginController {
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
     private final TotpService totpService;
+    private final SecretEncryptionService secretEncryptionService;
+    private final AccountSecurityService accountSecurityService;
+    private final LoginRateLimiterService rateLimiterService;
+    private final SessionManagementService sessionManagementService;
     private final SecurityLogService securityLogService;
+    private final boolean requireEmailVerification;
 
     private final SecurityContextRepository securityContextRepository =
             new HttpSessionSecurityContextRepository();
@@ -47,11 +59,21 @@ public class LoginController {
             AuthenticationManager authenticationManager,
             UserRepository userRepository,
             TotpService totpService,
-            SecurityLogService securityLogService) {
+            SecretEncryptionService secretEncryptionService,
+            AccountSecurityService accountSecurityService,
+            LoginRateLimiterService rateLimiterService,
+            SessionManagementService sessionManagementService,
+            SecurityLogService securityLogService,
+            @Value("${app.auth.require-email-verification:false}") boolean requireEmailVerification) {
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
         this.totpService = totpService;
+        this.secretEncryptionService = secretEncryptionService;
+        this.accountSecurityService = accountSecurityService;
+        this.rateLimiterService = rateLimiterService;
+        this.sessionManagementService = sessionManagementService;
         this.securityLogService = securityLogService;
+        this.requireEmailVerification = requireEmailVerification;
     }
 
     @PostMapping("/login")
@@ -61,16 +83,55 @@ public class LoginController {
             HttpServletRequest request,
             HttpServletResponse response) {
 
+        String normalizedEmail = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+        String rateKey = request.getRemoteAddr() + "|" + normalizedEmail;
+
+        if (rateLimiterService.isRateLimited(rateKey)) {
+            securityLogService.logActivity(
+                    normalizedEmail,
+                    "LOGIN_RATE_LIMITED",
+                    "Too many sign-in attempts within rate-limit window",
+                    "FAILED"
+            );
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body("Too many login attempts. Please wait a minute and try again.");
+        }
+
+        User existing = userRepository.findByEmail(email.trim()).orElse(null);
+        if (existing != null && accountSecurityService.isAccountLocked(existing)) {
+            long minutesLeft = Math.max(1,
+                    ChronoUnit.MINUTES.between(java.time.LocalDateTime.now(), existing.getLockedUntil()) + 1);
+            securityLogService.logActivity(
+                    existing.getEmail(),
+                    "LOGIN_BLOCKED_LOCKED",
+                    "Sign-in rejected while account is temporarily locked",
+                    "FAILED"
+            );
+            return ResponseEntity.status(HttpStatus.LOCKED)
+                    .body("Account temporarily locked due to failed attempts. Try again in " + minutesLeft + " minute(s).");
+        }
+
         try {
-            // Authenticate through Spring Security's standard pipeline
             Authentication authentication = authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(email, password)
+                    new UsernamePasswordAuthenticationToken(email.trim(), password)
             );
 
-            HttpSession session = request.getSession(true);
             User user = (authentication.getPrincipal() instanceof UserPrincipal principal)
                     ? principal.getUser()
-                    : userRepository.findByEmail(email).orElse(null);
+                    : userRepository.findByEmail(email.trim()).orElse(null);
+
+            if (user != null && requireEmailVerification && !user.isEmailVerified()) {
+                SecurityContextHolder.clearContext();
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body("Please verify your email address before signing in.");
+            }
+
+            rateLimiterService.resetAttempts(rateKey);
+            if (user != null) {
+                accountSecurityService.resetFailedLogins(user);
+            }
+
+            HttpSession session = request.getSession(true);
 
             if (user != null && user.isTwoFactorEnabled()) {
                 SecurityContextHolder.clearContext();
@@ -80,14 +141,17 @@ public class LoginController {
 
                 return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of(
                         "twoFactorRequired", true,
-                        "message", "Password verified. Enter the 6-digit OTP code from your authenticator app."
+                        "message", "Password verified. Enter the 6-digit OTP or a recovery code."
                 ));
             }
 
             clearPendingTwoFactor(session);
             saveAuthenticationContext(authentication, request, response);
+            if (user != null) {
+                sessionManagementService.registerSession(user, request);
+            }
 
-            String actorEmail = user != null ? user.getEmail() : email;
+            String actorEmail = user != null ? user.getEmail() : email.trim();
             String username = user != null ? user.getUsername() : "user";
 
             securityLogService.logActivity(
@@ -101,15 +165,16 @@ public class LoginController {
 
         } catch (AuthenticationException e) {
             SecurityContextHolder.clearContext();
+            rateLimiterService.recordAttempt(rateKey);
+            accountSecurityService.recordFailedLogin(email);
 
             securityLogService.logActivity(
-                    email,
+                    normalizedEmail,
                     "LOGIN_FAILED",
                     "Failed sign-in attempt: Invalid credentials",
                     "FAILED"
             );
 
-            // Consistent error message to prevent account enumeration
             return ResponseEntity.badRequest()
                     .body("Invalid email or password.");
         }
@@ -151,7 +216,11 @@ public class LoginController {
                     .body("2FA challenge is invalid. Please sign in again.");
         }
 
-        if (!totpService.verifyCode(user.getTwoFactorSecret(), otp)) {
+        String rawSecret = secretEncryptionService.decryptSecret(user.getTwoFactorSecret());
+        boolean totpValid = totpService.verifyCode(rawSecret, otp);
+        boolean recoveryValid = !totpValid && accountSecurityService.consumeRecoveryCode(user, otp);
+
+        if (!totpValid && !recoveryValid) {
             session.setAttribute(PENDING_2FA_ATTEMPTS, attemptCount + 1);
             securityLogService.logActivity(
                     user.getEmail(),
@@ -159,7 +228,7 @@ public class LoginController {
                     "Invalid 2FA OTP attempt (" + (attemptCount + 1) + "/" + MAX_2FA_ATTEMPTS + ")",
                     "FAILED"
             );
-            return ResponseEntity.badRequest().body("Invalid 6-digit OTP code.");
+            return ResponseEntity.badRequest().body("Invalid 6-digit OTP or recovery code.");
         }
 
         clearPendingTwoFactor(session);
@@ -170,11 +239,12 @@ public class LoginController {
                 principal.getAuthorities()
         );
         saveAuthenticationContext(authentication, request, response);
+        sessionManagementService.registerSession(user, request);
 
         securityLogService.logActivity(
                 user.getEmail(),
                 "TWO_FA_VERIFIED",
-                "Two-factor OTP verified during sign in",
+                recoveryValid ? "Verified via single-use recovery code" : "Two-factor OTP verified during sign in",
                 "SUCCESS"
         );
         securityLogService.logActivity(
@@ -192,12 +262,12 @@ public class LoginController {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         String actorEmail = (auth != null && auth.isAuthenticated()) ? auth.getName() : null;
 
-        SecurityContextHolder.clearContext();
-
         HttpSession session = request.getSession(false);
         if (session != null) {
+            sessionManagementService.revokeSessionByHttpId(session.getId());
             session.invalidate();
         }
+        SecurityContextHolder.clearContext();
 
         if (actorEmail != null && !"anonymousUser".equals(actorEmail)) {
             securityLogService.logActivity(

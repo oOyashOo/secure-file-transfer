@@ -1,90 +1,99 @@
 package com.yashsomani.secure_file_transfer;
 
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
-import java.security.SecureRandom;
-import java.util.UUID;
+import com.yashsomani.secure_file_transfer.security.KeyStorageProvider;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
-
-
-import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
-
+import javax.crypto.spec.SecretKeySpec;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.HexFormat;
-import com.yashsomani.secure_file_transfer.security.KeyStorageProvider;
+import java.util.UUID;
 
+/**
+ * Cryptographic file service implementing AES-256-GCM envelope encryption.
+ *
+ * <p>New uploads generate a unique 256-bit Data Encryption Key (DEK) per file,
+ * encrypt the file content using AES-256-GCM with a unique 12-byte random nonce,
+ * and wrap the DEK with the active Key Encryption Key (KEK) managed by
+ * {@link KeyStorageProvider}. Legacy {@code v1} and {@code v2} files encrypted
+ * directly under shared keys remain fully readable for backward compatibility.</p>
+ */
 @Service
 public class FileEncryptionService {
+
+    public static final String ENVELOPE_SCHEME = "ENVELOPE_AES256_GCM";
+    public static final String LEGACY_SCHEME = "LEGACY_AES256_GCM";
 
     private static final int KEY_SIZE = 256;
     private static final int NONCE_SIZE = 12;
     private static final int TAG_SIZE = 128;
-    private static final String CURRENT_KEY_VERSION = "v2";
 
     private final KeyStorageProvider keyStorageProvider;
+    private final SecureRandom secureRandom = new SecureRandom();
 
+    private final Path encryptedDirectory = Paths.get("encrypted-uploads").toAbsolutePath().normalize();
+    private final Path decryptedDirectory = Paths.get("decrypted-uploads").toAbsolutePath().normalize();
 
     public FileEncryptionService(KeyStorageProvider keyStorageProvider) {
         this.keyStorageProvider = keyStorageProvider;
     }
 
-    private final Path encryptedDirectory = Paths.get("encrypted-uploads").toAbsolutePath().normalize();
-
-    private final Path decryptedDirectory = Paths.get("decrypted-uploads").toAbsolutePath().normalize();
-
     public EncryptionResult encryptFile(MultipartFile file) throws Exception {
+        try (InputStream in = file.getInputStream()) {
+            return encryptStream(in, file.getOriginalFilename());
+        }
+    }
 
+    public EncryptionResult encryptFile(Path sourcePath, String originalFilename) throws Exception {
+        try (InputStream in = Files.newInputStream(sourcePath)) {
+            return encryptStream(in, originalFilename);
+        }
+    }
+
+    private EncryptionResult encryptStream(InputStream inputStream, String originalFilename) throws Exception {
         Files.createDirectories(encryptedDirectory);
 
-        SecretKey secretKey = loadOrCreateKey(CURRENT_KEY_VERSION);
+        String kekVersion = keyStorageProvider.getActiveKekVersion();
+        SecretKey kek = loadOrCreateKey(kekVersion);
+        SecretKey dek = generateRandomAesKey();
 
-        byte[] nonce = new byte[NONCE_SIZE];
-        new SecureRandom().nextBytes(nonce);
+        byte[] fileNonce = new byte[NONCE_SIZE];
+        secureRandom.nextBytes(fileNonce);
 
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, dek, new GCMParameterSpec(TAG_SIZE, fileNonce));
 
-        cipher.init(
-                Cipher.ENCRYPT_MODE,
-                secretKey,
-                new GCMParameterSpec(TAG_SIZE, nonce));
-
-        String originalName = file.getOriginalFilename();
-
-        if (originalName == null || originalName.isBlank()) {
-            originalName = "uploaded-file";
-        }
-
-        originalName = Paths.get(originalName)
-                .getFileName().toString();
+        String originalName = (originalFilename == null || originalFilename.isBlank())
+                ? "uploaded-file"
+                : Paths.get(originalFilename).getFileName().toString();
 
         String encryptedFileName = UUID.randomUUID() + "_" + originalName + ".enc";
+        Path destination = encryptedDirectory.resolve(encryptedFileName).normalize();
+        if (!destination.startsWith(encryptedDirectory)) {
+            throw new IOException("Invalid storage path");
+        }
 
-        Path destination = encryptedDirectory.resolve(encryptedFileName);
-
-        try (
-                InputStream inputStream = file.getInputStream();
-                OutputStream outputStream = Files.newOutputStream(
-                        destination,
-                        StandardOpenOption.CREATE_NEW)) {
-            outputStream.write(nonce);
+        try (OutputStream outputStream = Files.newOutputStream(destination, StandardOpenOption.CREATE_NEW)) {
+            outputStream.write(fileNonce);
 
             byte[] buffer = new byte[8192];
             int bytesRead;
-
             while ((bytesRead = inputStream.read(buffer)) != -1) {
                 byte[] encrypted = cipher.update(buffer, 0, bytesRead);
-
                 if (encrypted != null) {
                     outputStream.write(encrypted);
                 }
@@ -92,222 +101,232 @@ public class FileEncryptionService {
 
             byte[] finalBytes = cipher.doFinal();
             outputStream.write(finalBytes);
+        } catch (Exception e) {
+            Files.deleteIfExists(destination);
+            throw e;
         }
 
-        return new EncryptionResult(
-                encryptedFileName,
-                CURRENT_KEY_VERSION);
+        String wrappedDek = wrapDek(dek, kek);
+        return new EncryptionResult(encryptedFileName, kekVersion, wrappedDek, ENVELOPE_SCHEME);
     }
 
-    // Calculate SHA-256 hash of the original file
     public String calculateSha256(MultipartFile file) throws Exception {
-
-        MessageDigest digest = MessageDigest.getInstance("SHA-256");
-
         try (InputStream inputStream = file.getInputStream()) {
-
-            byte[] buffer = new byte[8192];
-            int bytesRead;
-
-            while ((bytesRead = inputStream.read(buffer)) != -1) {
-                digest.update(buffer, 0, bytesRead);
-            }
+            return calculateSha256(inputStream);
         }
+    }
 
+    public String calculateSha256(Path path) throws Exception {
+        try (InputStream inputStream = Files.newInputStream(path)) {
+            return calculateSha256(inputStream);
+        }
+    }
+
+    private String calculateSha256(InputStream inputStream) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        byte[] buffer = new byte[8192];
+        int bytesRead;
+        while ((bytesRead = inputStream.read(buffer)) != -1) {
+            digest.update(buffer, 0, bytesRead);
+        }
         return HexFormat.of().formatHex(digest.digest());
     }
 
-    /**
-     * Decrypts an encrypted file directly to the provided OutputStream.
-     * No plaintext file is written to disk. The caller is responsible for
-     * providing the OutputStream (e.g., HTTP response output stream).
-     *
-     * @param encryptedFileName name of the encrypted file in encrypted-uploads/
-     * @param keyVersion key version used for encryption
-     * @param outputStream stream to write decrypted plaintext to
-     * @throws Exception if decryption fails or file not found
-     */
     public void decryptFileToStream(String encryptedFileName, String keyVersion, OutputStream outputStream)
             throws Exception {
+        decryptFileToStream(encryptedFileName, keyVersion, null, outputStream);
+    }
 
-        encryptedFileName = Paths.get(encryptedFileName)
-                .getFileName().toString();
+    public void decryptFileToStream(
+            String encryptedFileName,
+            String keyVersion,
+            String wrappedDataKey,
+            OutputStream outputStream) throws Exception {
 
-        Path encryptedPath = encryptedDirectory.resolve(encryptedFileName).normalize();
+        Path encryptedPath = resolveEncryptedPath(encryptedFileName);
+        SecretKey decryptionKey = resolveDecryptionKey(keyVersion, wrappedDataKey);
 
-        if (!encryptedPath.startsWith(encryptedDirectory)
-                || !Files.isRegularFile(encryptedPath)) {
-            throw new IOException("Encrypted file not found!");
-        }
-
-        if (!encryptedFileName.endsWith(".enc")) {
-            throw new IOException("Invalid encrypted file!");
-        }
-
-        SecretKey secretKey = loadExistingKey(keyVersion);
-
-        try (
-                InputStream inputStream = Files.newInputStream(encryptedPath)) {
+        try (InputStream inputStream = Files.newInputStream(encryptedPath)) {
             byte[] nonce = inputStream.readNBytes(NONCE_SIZE);
-
             if (nonce.length != NONCE_SIZE) {
                 throw new IOException("Invalid encrypted file!");
             }
 
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-
-            cipher.init(
-                    Cipher.DECRYPT_MODE,
-                    secretKey,
-                    new GCMParameterSpec(TAG_SIZE, nonce));
+            cipher.init(Cipher.DECRYPT_MODE, decryptionKey, new GCMParameterSpec(TAG_SIZE, nonce));
 
             byte[] buffer = new byte[8192];
             int bytesRead;
-
             while ((bytesRead = inputStream.read(buffer)) != -1) {
-
                 byte[] decrypted = cipher.update(buffer, 0, bytesRead);
-
                 if (decrypted != null) {
                     outputStream.write(decrypted);
                 }
             }
 
-            // Verifies the GCM authentication tag
             byte[] finalBytes = cipher.doFinal();
             outputStream.write(finalBytes);
         }
     }
 
-    /**
-     * Legacy method that decrypts to a file in decrypted-uploads/.
-     * Kept for backward compatibility but should be avoided for new code.
-     * Prefer {@link #decryptFileToStream(String, String, OutputStream)}.
-     *
-     * @param encryptedFileName name of the encrypted file
-     * @param keyVersion key version used for encryption
-     * @return name of the decrypted file (created in decrypted-uploads/)
-     * @throws Exception if decryption fails
-     */
-    public String decryptFile(String encryptedFileName, String keyVersion)
-            throws Exception {
-
+    public String decryptFile(String encryptedFileName, String keyVersion) throws Exception {
         Files.createDirectories(decryptedDirectory);
 
-        encryptedFileName = Paths.get(encryptedFileName)
-                .getFileName().toString();
+        String safeEncrypted = Paths.get(encryptedFileName).getFileName().toString();
+        Path encryptedPath = resolveEncryptedPath(safeEncrypted);
 
-        Path encryptedPath = encryptedDirectory.resolve(encryptedFileName).normalize();
-
-        if (!encryptedPath.startsWith(encryptedDirectory)
-                || !Files.isRegularFile(encryptedPath)) {
-            throw new IOException("Encrypted file not found!");
-        }
-
-        if (!encryptedFileName.endsWith(".enc")) {
-            throw new IOException("Invalid encrypted file!");
-        }
-
-        String storedName = encryptedFileName.substring(
-                0, encryptedFileName.length() - 4);
-
+        String storedName = safeEncrypted.substring(0, safeEncrypted.length() - 4);
         int separator = storedName.indexOf('_');
-
         if (separator == -1 || separator == storedName.length() - 1) {
             throw new IOException("Invalid encrypted file name!");
         }
         String fileId = storedName.substring(0, separator);
-
         String originalName = storedName.substring(separator + 1);
-
         String decryptedFileName = fileId + "_" + originalName;
-
         Path destination = decryptedDirectory.resolve(decryptedFileName);
 
         SecretKey secretKey = loadExistingKey(keyVersion);
-
         Path temporaryFile = decryptToTemporaryFileInternal(encryptedPath, secretKey);
 
         boolean successful = false;
-
         try {
-            Files.move(
-                    temporaryFile,
-                    destination,
-                    StandardCopyOption.REPLACE_EXISTING);
-
+            Files.move(temporaryFile, destination, StandardCopyOption.REPLACE_EXISTING);
             successful = true;
-
         } finally {
             if (!successful) {
                 Files.deleteIfExists(temporaryFile);
             }
         }
-
         return decryptedFileName;
     }
 
-    public Path decryptToTemporaryFile(String encryptedFileName, String keyVersion)
-            throws Exception {
-
-        Files.createDirectories(decryptedDirectory);
-
-        encryptedFileName = Paths.get(encryptedFileName)
-                .getFileName().toString();
-
-        Path encryptedPath = encryptedDirectory.resolve(encryptedFileName).normalize();
-
-        if (!encryptedPath.startsWith(encryptedDirectory)
-                || !Files.isRegularFile(encryptedPath)) {
-            throw new IOException("Encrypted file not found!");
-        }
-
-        if (!encryptedFileName.endsWith(".enc")) {
-            throw new IOException("Invalid encrypted file!");
-        }
-
-        SecretKey secretKey = loadExistingKey(keyVersion);
-        return decryptToTemporaryFileInternal(encryptedPath, secretKey);
+    public Path decryptToTemporaryFile(String encryptedFileName, String keyVersion) throws Exception {
+        return decryptToTemporaryFile(encryptedFileName, keyVersion, null);
     }
 
-    private Path decryptToTemporaryFileInternal(Path encryptedPath, SecretKey secretKey)
-            throws Exception {
+    public Path decryptToTemporaryFile(
+            String encryptedFileName,
+            String keyVersion,
+            String wrappedDataKey) throws Exception {
 
-        Path temporaryFile = Files.createTempFile(
-                decryptedDirectory, "decrypt-", ".tmp");
+        Files.createDirectories(decryptedDirectory);
+        Path encryptedPath = resolveEncryptedPath(encryptedFileName);
+        SecretKey decryptionKey = resolveDecryptionKey(keyVersion, wrappedDataKey);
+        return decryptToTemporaryFileInternal(encryptedPath, decryptionKey);
+    }
+
+    /**
+     * Re-wraps a per-file DEK from {@code currentKekVersion} to {@code targetKekVersion}
+     * without re-encrypting the underlying file bytes on disk.
+     */
+    public String rewrapDataKey(
+            String currentKekVersion,
+            String wrappedDataKey,
+            String targetKekVersion) throws Exception {
+
+        if (wrappedDataKey == null || wrappedDataKey.isBlank()) {
+            throw new IllegalArgumentException("File does not use envelope encryption.");
+        }
+        SecretKey currentKek = loadExistingKey(currentKekVersion);
+        SecretKey targetKek = loadOrCreateKey(targetKekVersion);
+        SecretKey dek = unwrapDek(wrappedDataKey, currentKek);
+        return wrapDek(dek, targetKek);
+    }
+
+    public String createNextKekVersion() throws Exception {
+        String current = keyStorageProvider.getActiveKekVersion();
+        int currentNum = 3;
+        if (current != null && current.startsWith("kek-v")) {
+            try {
+                currentNum = Integer.parseInt(current.substring(5));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        String nextVersion = "kek-v" + (currentNum + 1);
+        loadOrCreateKey(nextVersion);
+        keyStorageProvider.setActiveKekVersion(nextVersion);
+        return nextVersion;
+    }
+
+    public String getActiveKekVersion() throws Exception {
+        return keyStorageProvider.getActiveKekVersion();
+    }
+
+    private Path resolveEncryptedPath(String encryptedFileName) throws IOException {
+        String safeName = Paths.get(encryptedFileName).getFileName().toString();
+        Path encryptedPath = encryptedDirectory.resolve(safeName).normalize();
+        if (!encryptedPath.startsWith(encryptedDirectory) || !Files.isRegularFile(encryptedPath)) {
+            throw new IOException("Encrypted file not found!");
+        }
+        if (!safeName.endsWith(".enc")) {
+            throw new IOException("Invalid encrypted file!");
+        }
+        return encryptedPath;
+    }
+
+    private SecretKey resolveDecryptionKey(String keyVersion, String wrappedDataKey) throws Exception {
+        SecretKey kekOrLegacyKey = loadExistingKey(keyVersion);
+        if (wrappedDataKey != null && !wrappedDataKey.isBlank()) {
+            return unwrapDek(wrappedDataKey, kekOrLegacyKey);
+        }
+        return kekOrLegacyKey;
+    }
+
+    private String wrapDek(SecretKey dek, SecretKey kek) throws Exception {
+        byte[] wrapNonce = new byte[NONCE_SIZE];
+        secureRandom.nextBytes(wrapNonce);
+
+        Cipher wrapCipher = Cipher.getInstance("AES/GCM/NoPadding");
+        wrapCipher.init(Cipher.ENCRYPT_MODE, kek, new GCMParameterSpec(TAG_SIZE, wrapNonce));
+        byte[] wrappedBytes = wrapCipher.doFinal(dek.getEncoded());
+
+        byte[] combined = new byte[wrapNonce.length + wrappedBytes.length];
+        System.arraycopy(wrapNonce, 0, combined, 0, wrapNonce.length);
+        System.arraycopy(wrappedBytes, 0, combined, wrapNonce.length, wrappedBytes.length);
+        return Base64.getEncoder().encodeToString(combined);
+    }
+
+    private SecretKey unwrapDek(String wrappedDataKey, SecretKey kek) throws Exception {
+        byte[] combined = Base64.getDecoder().decode(wrappedDataKey);
+        if (combined.length <= NONCE_SIZE) {
+            throw new IOException("Corrupted wrapped data key");
+        }
+        byte[] wrapNonce = new byte[NONCE_SIZE];
+        byte[] wrappedBytes = new byte[combined.length - NONCE_SIZE];
+        System.arraycopy(combined, 0, wrapNonce, 0, NONCE_SIZE);
+        System.arraycopy(combined, NONCE_SIZE, wrappedBytes, 0, wrappedBytes.length);
+
+        Cipher unwrapCipher = Cipher.getInstance("AES/GCM/NoPadding");
+        unwrapCipher.init(Cipher.DECRYPT_MODE, kek, new GCMParameterSpec(TAG_SIZE, wrapNonce));
+        byte[] rawDek = unwrapCipher.doFinal(wrappedBytes);
+        return new SecretKeySpec(rawDek, "AES");
+    }
+
+    private Path decryptToTemporaryFileInternal(Path encryptedPath, SecretKey secretKey) throws Exception {
+        Path temporaryFile = Files.createTempFile(decryptedDirectory, "decrypt-", ".tmp");
 
         try (
                 InputStream inputStream = Files.newInputStream(encryptedPath);
                 OutputStream outputStream = Files.newOutputStream(temporaryFile)) {
             byte[] nonce = inputStream.readNBytes(NONCE_SIZE);
-
             if (nonce.length != NONCE_SIZE) {
                 throw new IOException("Invalid encrypted file!");
             }
 
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-
-            cipher.init(
-                    Cipher.DECRYPT_MODE,
-                    secretKey,
-                    new GCMParameterSpec(TAG_SIZE, nonce));
+            cipher.init(Cipher.DECRYPT_MODE, secretKey, new GCMParameterSpec(TAG_SIZE, nonce));
 
             byte[] buffer = new byte[8192];
             int bytesRead;
-
             while ((bytesRead = inputStream.read(buffer)) != -1) {
-
                 byte[] decrypted = cipher.update(buffer, 0, bytesRead);
-
                 if (decrypted != null) {
                     outputStream.write(decrypted);
                 }
             }
 
-            // Verifies the GCM authentication tag
             byte[] finalBytes = cipher.doFinal();
             outputStream.write(finalBytes);
-
         } catch (Exception e) {
             Files.deleteIfExists(temporaryFile);
             throw e;
@@ -316,38 +335,32 @@ public class FileEncryptionService {
         return temporaryFile;
     }
 
-    private SecretKey loadOrCreateKey(String keyVersion) throws Exception {
+    private SecretKey generateRandomAesKey() throws Exception {
+        KeyGenerator keyGenerator = KeyGenerator.getInstance("AES");
+        keyGenerator.init(KEY_SIZE);
+        return keyGenerator.generateKey();
+    }
 
+    private SecretKey loadOrCreateKey(String keyVersion) throws Exception {
         if (keyStorageProvider.keyExists(keyVersion)) {
             return keyStorageProvider.loadKey(keyVersion);
         }
 
-        // Never regenerate a missing v1 key if encrypted files exist.
         if ("v1".equals(keyVersion) && Files.exists(encryptedDirectory)) {
-
             try (var files = Files.list(encryptedDirectory)) {
-
                 boolean encryptedFilesExist = files
-                        .anyMatch(path -> path.getFileName()
-                                .toString().endsWith(".enc"));
-
+                        .anyMatch(path -> path.getFileName().toString().endsWith(".enc"));
                 if (encryptedFilesExist) {
                     throw new IllegalStateException(
-                            "Original v1 AES key is missing. "
-                                    + "Refusing to generate a replacement.");
+                            "Original v1 AES key is missing. Refusing to generate a replacement.");
                 }
             }
         }
 
-        KeyGenerator keyGenerator = KeyGenerator.getInstance("AES");
-        keyGenerator.init(KEY_SIZE);
-
-        SecretKey secretKey = keyGenerator.generateKey();
-
+        SecretKey secretKey = generateRandomAesKey();
         try {
             keyStorageProvider.storeKey(keyVersion, secretKey);
             return secretKey;
-
         } catch (java.nio.file.FileAlreadyExistsException e) {
             return keyStorageProvider.loadKey(keyVersion);
         }
@@ -358,52 +371,34 @@ public class FileEncryptionService {
     }
 
     public void deleteStoredFiles(String encryptedFileName) throws IOException {
-
-        // Sanitize encrypted filename
-        String safeName = Paths.get(encryptedFileName)
-                .getFileName()
-                .toString();
-
+        String safeName = Paths.get(encryptedFileName).getFileName().toString();
         if (!safeName.endsWith(".enc")) {
             throw new IOException("Invalid encrypted filename!");
         }
 
-        // Extract UUID
         String storedName = safeName.substring(0, safeName.length() - 4);
-
         int separator = storedName.indexOf('_');
-
         if (separator == -1) {
             throw new IOException("Invalid encrypted filename!");
         }
 
         String fileId = storedName.substring(0, separator);
-
-        // Validate encrypted file path
         Path encryptedPath = encryptedDirectory.resolve(safeName).normalize();
-
         if (!encryptedPath.startsWith(encryptedDirectory)) {
             throw new IOException("Invalid file path!");
         }
 
-        // Delete matching decrypted copies first
         if (Files.exists(decryptedDirectory)) {
-
             try (var files = Files.list(decryptedDirectory)) {
-
                 var decryptedFiles = files
-                        .filter(path -> path.getFileName()
-                                .toString()
-                                .startsWith(fileId + "_"))
+                        .filter(path -> path.getFileName().toString().startsWith(fileId + "_"))
                         .toList();
-
                 for (Path path : decryptedFiles) {
                     Files.deleteIfExists(path);
                 }
             }
         }
 
-        // Delete encrypted file
         Files.deleteIfExists(encryptedPath);
     }
 }

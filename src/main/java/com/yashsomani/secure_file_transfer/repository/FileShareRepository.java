@@ -18,6 +18,20 @@ public interface FileShareRepository extends JpaRepository<FileShare, Long> {
 
     List<FileShare> findBySenderAndRevokedFalseOrderBySharedAtDesc(User sender);
 
+    List<FileShare> findBySenderOrderBySharedAtDesc(User sender);
+
+    @Query("""
+        SELECT s FROM FileShare s
+        JOIN FETCH s.file
+        JOIN FETCH s.sender
+        JOIN FETCH s.recipient
+        WHERE s.revoked = false
+          AND s.expiryNotified = false
+          AND s.expiresAt IS NOT NULL
+          AND s.expiresAt <= :now
+        """)
+    List<FileShare> findExpiredUnnotifiedShares(@Param("now") LocalDateTime now);
+
     Optional<FileShare> findByIdAndRecipientAndRevokedFalse(
             Long id, User recipient
     );
@@ -54,6 +68,41 @@ public interface FileShareRepository extends JpaRepository<FileShare, Long> {
             @Param("recipient") User recipient,
             @Param("now") LocalDateTime now
     );
+
+    @Query("""
+        SELECT COUNT(s) > 0 FROM FileShare s
+        WHERE s.file = :file
+          AND s.revoked = false
+          AND (s.expiresAt IS NULL OR s.expiresAt > :now)
+        """)
+    boolean existsAnyActiveShareForFile(
+            @Param("file") FileMetadata file,
+            @Param("now") LocalDateTime now
+    );
+
+    @Query("""
+        SELECT COUNT(s) FROM FileShare s
+        WHERE s.sender = :sender
+          AND s.revoked = false
+          AND (s.expiresAt IS NULL OR s.expiresAt > :now)
+        """)
+    long countActiveSharesBySender(@Param("sender") User sender, @Param("now") LocalDateTime now);
+
+    @Query("""
+        SELECT COUNT(DISTINCT s.file.id) FROM FileShare s
+        WHERE s.sender = :sender
+          AND s.revoked = false
+          AND (s.expiresAt IS NULL OR s.expiresAt > :now)
+        """)
+    long countDistinctSharedFilesBySender(@Param("sender") User sender, @Param("now") LocalDateTime now);
+
+    @Query("""
+        SELECT COUNT(s) FROM FileShare s
+        WHERE s.recipient = :recipient
+          AND s.revoked = false
+          AND (s.expiresAt IS NULL OR s.expiresAt > :now)
+        """)
+    long countActiveSharesByRecipient(@Param("recipient") User recipient, @Param("now") LocalDateTime now);
 
     void deleteByFile(FileMetadata file);
 }

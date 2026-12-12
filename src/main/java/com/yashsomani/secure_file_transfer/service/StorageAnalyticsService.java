@@ -1,18 +1,23 @@
 package com.yashsomani.secure_file_transfer.service;
 
-import com.yashsomani.secure_file_transfer.FileMetadata;
 import com.yashsomani.secure_file_transfer.User;
+import com.yashsomani.secure_file_transfer.dto.FileMetadataResponse;
+import com.yashsomani.secure_file_transfer.dto.SecurityLogResponse;
 import com.yashsomani.secure_file_transfer.dto.StorageAnalyticsResponse;
 import com.yashsomani.secure_file_transfer.dto.StorageCategoryBreakdown;
-import com.yashsomani.secure_file_transfer.entity.FileShare;
 import com.yashsomani.secure_file_transfer.repository.FileRepository;
 import com.yashsomani.secure_file_transfer.repository.FileShareRepository;
+import com.yashsomani.secure_file_transfer.repository.SecurityLogRepository;
 import com.yashsomani.secure_file_transfer.repository.UserRepository;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -31,25 +36,37 @@ public class StorageAnalyticsService {
     private final UserRepository userRepository;
     private final FileRepository fileRepository;
     private final FileShareRepository fileShareRepository;
+    private final SecurityLogRepository securityLogRepository;
     private final long quotaBytes;
 
     public StorageAnalyticsService(
             UserRepository userRepository,
             FileRepository fileRepository,
             FileShareRepository fileShareRepository,
+            SecurityLogRepository securityLogRepository,
             @Value("${app.storage.quota-bytes:1073741824}") long quotaBytes) {
         this.userRepository = userRepository;
         this.fileRepository = fileRepository;
         this.fileShareRepository = fileShareRepository;
+        this.securityLogRepository = securityLogRepository;
         this.quotaBytes = quotaBytes;
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("authentication.name == #email")
     public StorageAnalyticsResponse getStorageAnalytics(String email) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("User not found."));
 
-        List<FileMetadata> ownedFiles = fileRepository.findByOwnerOrderByUploadedAtDesc(user);
+        LocalDateTime now = LocalDateTime.now();
+        long usedBytes = fileRepository.sumActiveStorageByOwner(user);
+        long encryptedFilesCount = fileRepository.countActiveFilesByOwner(user);
+        long totalDownloads = fileRepository.sumDownloadsByOwner(user);
+        long trashFilesCount = fileRepository.countTrashFilesByOwner(user);
+
+        long activeSharedByMe = fileShareRepository.countActiveSharesBySender(user, now);
+        long distinctSharedOwnedFiles = fileShareRepository.countDistinctSharedFilesBySender(user, now);
+        long activeSharedWithMe = fileShareRepository.countActiveSharesByRecipient(user, now);
 
         Map<String, long[]> buckets = new LinkedHashMap<>();
         buckets.put("Images", new long[2]);
@@ -57,32 +74,55 @@ public class StorageAnalyticsService {
         buckets.put("Text & Code", new long[2]);
         buckets.put("Other", new long[2]);
 
-        long usedBytes = 0L;
-        for (FileMetadata file : ownedFiles) {
-            long size = file.getFileSize() != null ? file.getFileSize() : 0L;
-            usedBytes += size;
+        // Use lightweight projection tuple instead of loading full entities
+        List<Object[]> projections = fileRepository.findStorageProjectionByOwner(user);
+        Map<LocalDate, Long> uploadCountsByDay = new LinkedHashMap<>();
+        LocalDate startDay = LocalDate.now().minusDays(6);
+        for (int i = 0; i < 7; i++) {
+            uploadCountsByDay.put(startDay.plusDays(i), 0L);
+        }
 
-            String category = classifyFile(file.getContentType(), file.getOriginalFilename());
+        for (Object[] row : projections) {
+            String ct = (String) row[0];
+            String filename = (String) row[1];
+            long size = row[2] != null ? ((Number) row[2]).longValue() : 0L;
+            LocalDateTime uploadedAt = (LocalDateTime) row[3];
+
+            String category = classifyFile(ct, filename);
             long[] stats = buckets.get(category);
             stats[0] += 1;
             stats[1] += size;
+
+            if (uploadedAt != null) {
+                LocalDate day = uploadedAt.toLocalDate();
+                if (uploadCountsByDay.containsKey(day)) {
+                    uploadCountsByDay.put(day, uploadCountsByDay.get(day) + 1L);
+                }
+            }
         }
 
-        List<FileShare> sentShares = fileShareRepository.findBySenderAndRevokedFalseOrderBySharedAtDesc(user)
-                .stream()
-                .filter(share -> !share.isExpired())
-                .toList();
+        Map<LocalDate, Long> downloadCountsByDay = new LinkedHashMap<>();
+        for (int i = 0; i < 7; i++) {
+            downloadCountsByDay.put(startDay.plusDays(i), 0L);
+        }
+        List<LocalDateTime> downloadTimestamps = securityLogRepository.findTimestampsByActorAndActionSince(
+                email, "FILE_DOWNLOAD", startDay.atStartOfDay());
+        for (LocalDateTime ts : downloadTimestamps) {
+            LocalDate day = ts.toLocalDate();
+            if (downloadCountsByDay.containsKey(day)) {
+                downloadCountsByDay.put(day, downloadCountsByDay.get(day) + 1L);
+            }
+        }
 
-        long activeSharedByMe = sentShares.size();
-        long distinctSharedOwnedFiles = sentShares.stream()
-                .map(share -> share.getFile().getId())
-                .distinct()
-                .count();
-
-        long activeSharedWithMe = fileShareRepository.findByRecipientAndRevokedFalseOrderBySharedAtDesc(user)
-                .stream()
-                .filter(share -> !share.isExpired())
-                .count();
+        List<Map<String, Object>> dailyTrends = new ArrayList<>(7);
+        for (int i = 0; i < 7; i++) {
+            LocalDate day = startDay.plusDays(i);
+            Map<String, Object> point = new LinkedHashMap<>();
+            point.put("date", day.toString());
+            point.put("uploads", uploadCountsByDay.getOrDefault(day, 0L));
+            point.put("downloads", downloadCountsByDay.getOrDefault(day, 0L));
+            dailyTrends.add(point);
+        }
 
         long availableBytes = Math.max(0L, quotaBytes - usedBytes);
         double usagePercentage = quotaBytes > 0
@@ -97,16 +137,47 @@ public class StorageAnalyticsService {
                 ))
                 .toList();
 
+        List<FileMetadataResponse> topDownloaded = fileRepository
+                .findTop5ByOwnerAndDeletedFalseOrderByDownloadCountDesc(user)
+                .stream()
+                .map(FileMetadataResponse::from)
+                .toList();
+
+        List<FileMetadataResponse> recentFiles = fileRepository
+                .findTop5ByOwnerAndDeletedFalseOrderByUploadedAtDesc(user)
+                .stream()
+                .map(FileMetadataResponse::from)
+                .toList();
+
+        List<SecurityLogResponse> recentActivity = securityLogRepository
+                .findTop8ByActorEmailIgnoreCaseOrderByCreatedAtDesc(email)
+                .stream()
+                .map(log -> new SecurityLogResponse(
+                        log.getId(),
+                        log.getAction(),
+                        log.getDetails(),
+                        log.getStatus(),
+                        log.getIpAddress(),
+                        log.getCreatedAt()
+                ))
+                .toList();
+
         return new StorageAnalyticsResponse(
                 usedBytes,
                 quotaBytes,
                 availableBytes,
                 usagePercentage,
-                ownedFiles.size(),
+                encryptedFilesCount,
                 activeSharedByMe,
                 activeSharedWithMe,
                 distinctSharedOwnedFiles,
-                breakdown
+                totalDownloads,
+                trashFilesCount,
+                breakdown,
+                topDownloaded,
+                recentFiles,
+                dailyTrends,
+                recentActivity
         );
     }
 

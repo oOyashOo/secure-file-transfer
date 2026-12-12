@@ -1,1136 +1,604 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Friends | SecureVault</title>
-
-    <link rel="stylesheet" href="/style.css">
-
+    <meta name="theme-color" content="#080d0a">
+    <title>SecureVault - Friends &amp; Trusted Collaborators</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-
-    <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            font-family: 'DM Sans', sans-serif;
-        }
-
-        .friends-layout {
-            display: grid;
-            grid-template-columns: 250px minmax(0, 1fr);
-            min-height: 100vh;
-        }
-
-        .friends-sidebar {
-            background: var(--sidebar);
-            border-right: 1px solid var(--line);
-            padding: 25px 16px;
-            display: flex;
-            flex-direction: column;
-            min-height: 100vh;
-        }
-
-        .friends-sidebar .brand {
-            margin-bottom: 38px;
-            padding: 0 10px;
-        }
-
-        .friends-sidebar .sidebar-label {
-            margin: 22px 10px 10px;
-        }
-
-        .friends-sidebar .nav-link {
-            text-decoration: none;
-        }
-
-        .friends-sidebar .sidebar-bottom {
-            margin-top: auto;
-        }
-
-        .friends-main {
-            min-width: 0;
-            padding: 32px;
-        }
-
-        .friends-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 20px;
-            margin-bottom: 30px;
-        }
-
-        .friends-header h1 {
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 30px;
-            margin: 5px 0;
-        }
-
-        .friends-header p {
-            color: var(--muted);
-            margin: 5px 0 0;
-        }
-
-        .friends-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 20px;
-            align-items: start;
-        }
-
-        .friends-card {
-            background: var(--surface);
-            border: 1px solid var(--line);
-            border-radius: 16px;
-            padding: 22px;
-            min-width: 0;
-        }
-
-        .friends-card.full-width {
-            grid-column: 1 / -1;
-        }
-
-        .friends-card h2 {
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 19px;
-            margin: 0 0 7px;
-        }
-
-        .card-subtitle {
-            color: var(--muted);
-            font-size: 13px;
-            margin: 0 0 20px;
-        }
-
-        .search-row {
-            display: flex;
-            gap: 10px;
-        }
-
-        .search-input {
-            flex: 1;
-            min-width: 0;
-            background: var(--surface-2);
-            border: 1px solid var(--line);
-            color: var(--text);
-            border-radius: 9px;
-            padding: 12px 14px;
-            font: inherit;
-            outline: none;
-        }
-
-        .search-input:focus {
-            border-color: var(--green);
-        }
-
-        .search-input::placeholder {
-            color: var(--muted-2);
-        }
-
-        .action-button {
-            border: 1px solid var(--line);
-            border-radius: 8px;
-            padding: 9px 14px;
-            font: inherit;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: .2s;
-            white-space: nowrap;
-        }
-
-        .primary-action {
-            background: var(--green);
-            color: #07130b;
-            border-color: var(--green);
-        }
-
-        .primary-action:hover {
-            filter: brightness(1.08);
-        }
-
-        .secondary-action {
-            background: var(--surface-2);
-            color: var(--text);
-        }
-
-        .secondary-action:hover {
-            border-color: var(--green);
-        }
-
-        .danger-action {
-            background: rgba(255, 119, 126, .08);
-            color: var(--red);
-            border-color: rgba(255, 119, 126, .25);
-        }
-
-        .danger-action:hover {
-            background: rgba(255, 119, 126, .15);
-        }
-
-        .action-button:disabled {
-            opacity: .5;
-            cursor: not-allowed;
-        }
-
-        .user-list {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        .user-item {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            padding: 13px;
-            background: var(--surface-2);
-            border: 1px solid var(--line);
-            border-radius: 11px;
-        }
-
-        .user-info {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            min-width: 0;
-        }
-
-        .user-avatar {
-            width: 40px;
-            height: 40px;
-            flex-shrink: 0;
-            display: grid;
-            place-items: center;
-            border-radius: 12px;
-            background: rgba(57, 245, 138, .12);
-            color: var(--green);
-            font-weight: 700;
-            font-size: 16px;
-        }
-
-        .user-details {
-            min-width: 0;
-        }
-
-        .user-details strong {
-            display: block;
-            font-size: 14px;
-            overflow-wrap: anywhere;
-        }
-
-        .user-details span {
-            display: block;
-            color: var(--muted);
-            font-size: 12px;
-            margin-top: 3px;
-            overflow-wrap: anywhere;
-        }
-
-        .user-actions {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: flex-end;
-            gap: 7px;
-            flex-shrink: 0;
-        }
-
-        .empty-state {
-            padding: 25px 12px;
-            text-align: center;
-            color: var(--muted);
-            font-size: 13px;
-            border: 1px dashed var(--line);
-            border-radius: 10px;
-        }
-
-        .status-message {
-            display: none;
-            padding: 12px 15px;
-            border-radius: 9px;
-            margin-bottom: 18px;
-            font-size: 13px;
-        }
-
-        .status-message.show {
-            display: block;
-        }
-
-        .status-message.success {
-            color: var(--green-soft);
-            background: rgba(57, 245, 138, .08);
-            border: 1px solid rgba(57, 245, 138, .2);
-        }
-
-        .status-message.error {
-            color: var(--red);
-            background: rgba(255, 119, 126, .08);
-            border: 1px solid rgba(255, 119, 126, .2);
-        }
-
-        .section-count {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-width: 23px;
-            height: 23px;
-            padding: 0 7px;
-            border-radius: 20px;
-            background: rgba(57, 245, 138, .12);
-            color: var(--green);
-            font-size: 11px;
-            margin-left: 7px;
-        }
-
-        .loading-state {
-            color: var(--muted);
-            font-size: 13px;
-            padding: 15px 0;
-        }
-
-        @media (max-width: 1000px) {
-            .friends-layout {
-                grid-template-columns: 210px minmax(0, 1fr);
-            }
-
-            .friends-main {
-                padding: 24px;
-            }
-        }
-
-        @media (max-width: 750px) {
-            .friends-layout {
-                display: block;
-            }
-
-            .friends-sidebar {
-                min-height: auto;
-                padding: 15px;
-                border-right: none;
-                border-bottom: 1px solid var(--line);
-            }
-
-            .friends-sidebar .brand {
-                margin-bottom: 12px;
-            }
-
-            .friends-sidebar .sidebar-label,
-            .friends-sidebar .sidebar-bottom {
-                display: none;
-            }
-
-            .friends-sidebar .side-nav {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 5px;
-            }
-
-            .friends-sidebar .nav-link {
-                width: auto;
-                padding: 9px 12px;
-            }
-
-            .friends-main {
-                padding: 20px 15px;
-            }
-
-            .friends-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .friends-card.full-width {
-                grid-column: auto;
-            }
-        }
-
-        @media (max-width: 480px) {
-            .friends-header {
-                align-items: flex-start;
-                flex-direction: column;
-            }
-
-            .friends-header h1 {
-                font-size: 25px;
-            }
-
-            .friends-card {
-                padding: 16px;
-            }
-
-            .user-item {
-                align-items: flex-start;
-                flex-direction: column;
-            }
-
-            .user-actions {
-                width: 100%;
-                justify-content: flex-start;
-            }
-
-            .search-row {
-                flex-direction: column;
-            }
-
-            .search-row button {
-                width: 100%;
-            }
-        }
-    </style>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/style.css">
 </head>
-
 <body>
+<a href="#mainFriends" class="skip-link">Skip to main content</a>
 
-<div class="friends-layout">
+<div class="app-shell">
+    <div id="sidebarOverlay" class="sidebar-overlay" aria-hidden="true"></div>
 
-    <!-- SIDEBAR -->
-    <aside class="friends-sidebar">
+    <aside id="appSidebar" class="sidebar" aria-label="Workspace Navigation">
+        <a href="/upload.html#dashboard" class="brand">
+            <span class="brand-mark" aria-hidden="true">S</span>
+            <span>Secure<span class="brand-accent">Vault</span></span>
+        </a>
 
-        <div class="brand">
-            <div class="brand-mark">S</div>
-            <div>
-                <span class="brand-accent">Secure</span>Vault
-            </div>
-        </div>
-
-        <div class="sidebar-label">WORKSPACE</div>
-
-        <nav class="side-nav">
-            <a href="/upload.html" class="nav-link">
-                <span class="nav-icon">▦</span>
-                Dashboard
-            </a>
-
-            <a href="/upload.html#my-files" class="nav-link">
-                <span class="nav-icon">▤</span>
-                My Files
-            </a>
-
-            <a href="/upload.html#shared-with-me" class="nav-link">
-                <span class="nav-icon">⇩</span>
-                Shared With Me
-            </a>
-
-            <a href="/upload.html#shared-by-me" class="nav-link">
-                <span class="nav-icon">⇧</span>
-                Shared By Me
-            </a>
-
-            <a href="/upload.html#upload" class="nav-link">
-                <span class="nav-icon">＋</span>
-                Upload Files
-            </a>
-
-            <a href="/friends.html" class="nav-link active">
-                <span class="nav-icon">♧</span>
-                Friends
-            </a>
+        <p class="sidebar-label">WORKSPACE</p>
+        <nav class="side-nav" aria-label="Primary Workspace">
+            <a href="/upload.html#dashboard" class="nav-link"><span class="nav-icon" aria-hidden="true">&#8862;</span><span>Dashboard</span></a>
+            <a href="/upload.html#my-files" class="nav-link"><span class="nav-icon" aria-hidden="true">&#9707;</span><span>My Files</span></a>
+            <a href="/upload.html#shared-with-me" class="nav-link"><span class="nav-icon" aria-hidden="true">&#8601;</span><span>Shared With Me</span></a>
+            <a href="/upload.html#shared-by-me" class="nav-link"><span class="nav-icon" aria-hidden="true">&#8599;</span><span>Shared By Me</span></a>
+            <a href="/friends.html" class="nav-link active" aria-current="page"><span class="nav-icon" aria-hidden="true">&#128101;</span><span>Friends</span></a>
+            <a href="/upload.html#upload" class="nav-link"><span class="nav-icon" aria-hidden="true">&#8679;</span><span>Upload Files</span></a>
         </nav>
 
-        <div class="sidebar-label">SECURITY</div>
-
-        <nav class="side-nav">
-            <a href="/upload.html#security" class="nav-link">
-                <span class="nav-icon">⬡</span>
-                Encryption Security
+        <p class="sidebar-label security-label">INTELLIGENCE &amp; SECURITY</p>
+        <nav class="side-nav" aria-label="Security &amp; Analytics">
+            <a href="/upload.html#analytics" class="nav-link"><span class="nav-icon" aria-hidden="true">&#9636;</span><span>Storage Analytics</span></a>
+            <a href="/upload.html#security" class="nav-link"><span class="nav-icon" aria-hidden="true">&#9672;</span><span>Security Center</span></a>
+            <a href="/upload.html#notifications" class="nav-link">
+                <span class="nav-icon" aria-hidden="true">&#128276;</span>
+                <span>Notifications</span>
+                <span id="sidebarNotifBadge" class="nav-badge" hidden>0</span>
             </a>
-            <a href="/upload.html#activity-log" class="nav-link">
-                <span class="nav-icon">☰</span>
-                Activity Log
-            </a>
+            <a href="/upload.html#settings" class="nav-link"><span class="nav-icon" aria-hidden="true">&#9881;</span><span>Settings</span></a>
         </nav>
 
         <div class="sidebar-bottom">
             <div class="account-chip">
-                <div class="user-avatar">U</div>
-                <div class="user-details">
-                    <strong>Signed in as</strong>
-                    <span id="sidebarEmail">Loading...</span>
+                <span class="online-dot" aria-hidden="true"></span>
+                <span id="userInfo">Loading profile...</span>
+            </div>
+
+            <button type="button" class="logout-button" id="logoutBtn">
+                <span aria-hidden="true">&#8618;</span>
+                <span>Sign Out</span>
+            </button>
+
+            <p class="sidebar-footnote">AES-256-GCM ENVELOPE ENCRYPTED</p>
+        </div>
+    </aside>
+
+    <main id="mainFriends" class="main-content" tabindex="-1">
+        <header class="topbar">
+            <div class="topbar-title-wrap">
+                <button type="button" id="mobileMenuBtn" class="mobile-menu-btn" aria-label="Open navigation menu" aria-expanded="false" aria-controls="appSidebar">&#9776;</button>
+                <div class="topbar-title-text">
+                    <div class="eyebrow">
+                        <span class="eyebrow-dot" aria-hidden="true"></span>
+                        <span>TRUSTED NETWORK</span>
+                    </div>
+                    <h1>Friends &amp; Collaborators</h1>
+                    <p>Connect with trusted users for encrypted sharing. Friendship never grants automatic file access.</p>
                 </div>
             </div>
 
-            <button class="logout-button" id="logoutButton">
-                Logout
-            </button>
-        </div>
-
-    </aside>
-
-
-    <!-- MAIN CONTENT -->
-    <main class="friends-main">
-
-        <header class="friends-header">
-            <div>
-                <div class="eyebrow">SECUREVAULT / COMMUNITY</div>
-                <h1>Friends</h1>
-                <p>Connect with people and securely share your files.</p>
-            </div>
             <div class="topbar-actions">
-                <div class="notification-container">
-                    <button class="notification-button" id="notificationButton" type="button" aria-label="Notifications">
-                        <span class="notification-bell">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24"
-                                fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
-                                stroke-linejoin="round">
-                                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
-                                <path d="M10 21h4" />
-                            </svg>
-                        </span>
-                        <span class="notification-count" id="notificationCount" hidden>0</span>
+                <div class="notification-wrapper">
+                    <button id="notificationBtn" class="notification-bell" type="button" title="Notifications" aria-label="Notifications" aria-expanded="false" aria-controls="notificationPanel">
+                        <span aria-hidden="true">&#128276;</span>
+                        <span id="notificationCount" class="notification-count" hidden>0</span>
                     </button>
 
-                    <div class="notification-panel" id="notificationPanel" hidden>
+                    <div id="notificationPanel" class="notification-panel" role="region" aria-label="Notifications Menu" hidden>
                         <div class="notification-header">
                             <h3>Notifications</h3>
-                            <button type="button" id="markAllReadButton">Mark all read</button>
+                            <div class="notification-header-actions">
+                                <button id="markAllReadBtn" type="button">Mark all read</button>
+                                <a href="/upload.html#notifications">View all</a>
+                            </div>
                         </div>
-                        <div class="notification-list" id="notificationList">
-                            <p class="notification-empty">Loading notifications...</p>
+                        <div id="notificationList" class="notification-list">
+                            <p class="empty-notifications">No notifications yet.</p>
                         </div>
                     </div>
+                </div>
+
+                <div class="topbar-status">
+                    <span class="status-pulse" aria-hidden="true"></span>
+                    <span>Access Isolated</span>
                 </div>
             </div>
         </header>
 
-        <div id="globalMessage" class="status-message"></div>
+        <!-- Search & Direct Add -->
+        <section class="content-card" style="margin-bottom:15px;">
+            <div class="panel-kicker">FIND USERS</div>
+            <h2 style="margin:6px 0 12px;font-size:18px;">Search Collaborators</h2>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                <input id="userSearchInput" class="sv-input" style="flex:1 1 240px;min-width:0;" type="search" placeholder="Search by username or email..." aria-label="Search collaborators">
+                <button type="button" class="button button-primary button-sm" id="searchUsersBtn">Search</button>
+            </div>
+            <div id="searchResultsList" class="timeline-list" style="margin-top:12px;" aria-live="polite"></div>
+        </section>
 
-        <div class="friends-grid">
-
-            <!-- SEARCH -->
-            <section class="friends-card full-width">
-
-                <h2>Find People</h2>
-                <p class="card-subtitle">
-                    Search users by their username or email address.
-                </p>
-
-                <form id="searchForm" class="search-row">
-                    <input
-                        type="text"
-                        id="searchInput"
-                        class="search-input"
-                        placeholder="Enter username or email..."
-                        autocomplete="off"
-                        required
-                    >
-
-                    <button type="submit" class="action-button primary-action">
-                        Search Users
-                    </button>
-                </form>
-
-                <div id="searchResults" class="user-list" style="margin-top:18px;">
-                    <div class="empty-state">
-                        Search for people to connect with.
+        <!-- Requests Grid -->
+        <div class="two-col-grid" style="margin-top:0;margin-bottom:15px;">
+            <section class="content-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+                    <div>
+                        <div class="panel-kicker">INCOMING</div>
+                        <h2 style="margin:4px 0 0;font-size:18px;">Received Requests</h2>
                     </div>
+                    <span id="receivedCountBadge" class="badge-pill">0</span>
                 </div>
-
+                <div id="receivedRequestsList" class="timeline-list">
+                    <div class="skeleton-line"></div>
+                </div>
             </section>
 
-
-            <!-- INCOMING REQUESTS -->
-            <section class="friends-card">
-
-                <h2>
-                    Incoming Requests
-                    <span class="section-count" id="receivedCount">0</span>
-                </h2>
-
-                <p class="card-subtitle">
-                    People who want to connect with you.
-                </p>
-
-                <div id="receivedRequests" class="user-list">
-                    <div class="loading-state">Loading requests...</div>
+            <section class="content-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+                    <div>
+                        <div class="panel-kicker">OUTBOUND</div>
+                        <h2 style="margin:4px 0 0;font-size:18px;">Sent Requests</h2>
+                    </div>
+                    <span id="sentCountBadge" class="badge-pill warn">0</span>
                 </div>
-
-            </section>
-
-
-            <!-- SENT REQUESTS -->
-            <section class="friends-card">
-
-                <h2>
-                    Sent Requests
-                    <span class="section-count" id="sentCount">0</span>
-                </h2>
-
-                <p class="card-subtitle">
-                    Your pending friend requests.
-                </p>
-
-                <div id="sentRequests" class="user-list">
-                    <div class="loading-state">Loading requests...</div>
+                <div id="sentRequestsList" class="timeline-list">
+                    <div class="skeleton-line"></div>
                 </div>
-
             </section>
-
-
-            <!-- FRIENDS LIST -->
-            <section class="friends-card full-width">
-
-                <h2>
-                    My Friends
-                    <span class="section-count" id="friendsCount">0</span>
-                </h2>
-
-                <p class="card-subtitle">
-                    Your connected users.
-                </p>
-
-                <div id="friendsList" class="user-list">
-                    <div class="loading-state">Loading friends...</div>
-                </div>
-
-            </section>
-
         </div>
 
-    </main>
+        <!-- Accepted Friends List -->
+        <section class="content-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+                <div>
+                    <div class="panel-kicker">ACCEPTED CONNECTIONS</div>
+                    <h2 style="margin:4px 0 0;font-size:18px;">My Friends</h2>
+                </div>
+                <button type="button" class="button button-secondary button-sm" id="refreshFriendsBtn">Refresh</button>
+            </div>
+            <div id="friendsList" class="timeline-list">
+                <div class="skeleton-line"></div>
+            </div>
+            <div id="friendsPagination" class="pagination-bar"></div>
+        </section>
 
+        <footer class="workspace-footer">
+            <span>SecureVault Enterprise File Management Platform</span>
+            <span>Explicit Per-File Share Grants &bull; AES-256-GCM</span>
+        </footer>
+    </main>
 </div>
 
+<!-- Custom Confirm Dialog -->
+<div id="svModalBackdrop" class="sv-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="svModalTitle" hidden>
+    <div class="sv-modal sv-modal-sm">
+        <div class="sv-modal-header">
+            <h3 id="svModalTitle">Confirm</h3>
+            <button type="button" class="preview-close" aria-label="Close dialog" onclick="closeSvModal()">&times;</button>
+        </div>
+        <div id="svModalBody" class="sv-modal-body"></div>
+        <div id="svModalFooter" class="sv-modal-footer"></div>
+    </div>
+</div>
+
+<div id="toastStack" class="toast-stack" aria-live="polite" role="status"></div>
 
 <script>
-    const API = "/api/friends";
+const friendsPageState = { page: 0, size: 15 };
+let friendsCache = [];
+let searchDebounce = null;
+let eventSource = null;
 
-    const globalMessage = document.getElementById("globalMessage");
+const NOTIF_LABELS = {
+    FRIEND_REQUEST: "Friend Request",
+    FRIEND_REQUEST_ACCEPTED: "Friend Accepted",
+    FRIEND_REQUEST_REJECTED: "Request Declined",
+    FILE_SHARED: "File Shared",
+    FILE_ACCESS_REVOKED: "Access Revoked",
+    FILE_SHARE_EXPIRED: "Share Expired",
+    FILE_DOWNLOADED: "File Downloaded",
+    LOGIN_SECURITY_ALERT: "Security Alert",
+    PASSWORD_CHANGED: "Password Changed",
+    TWO_FACTOR_ENABLED: "2FA Enabled",
+    TWO_FACTOR_DISABLED: "2FA Disabled"
+};
 
-    function escapeHtml(value) {
-        return String(value ?? "").replace(/[&<>"']/g, char => ({
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#039;"
-        })[char]);
+function formatNotifType(type) {
+    return NOTIF_LABELS[type] || String(type || "NOTIFICATION").replace(/_/g, " ");
+}
+
+function getNotifPageUrl(type) {
+    if (!type) return "";
+    if (type === "FILE_SHARED") return "/upload.html#shared-with-me";
+    if (type === "FILE_SHARE_EXPIRED") return "/upload.html#shared-by-me";
+    if (type.includes("TWO_FACTOR") || type.includes("PASSWORD") || type.includes("LOGIN")) return "/upload.html#security";
+    return "";
+}
+
+function openMobileSidebar() {
+    document.getElementById("appSidebar").classList.add("open");
+    document.getElementById("sidebarOverlay").classList.add("open");
+    document.getElementById("mobileMenuBtn").setAttribute("aria-expanded", "true");
+    document.body.classList.add("drawer-open");
+}
+
+function closeMobileSidebar() {
+    document.getElementById("appSidebar").classList.remove("open");
+    document.getElementById("sidebarOverlay").classList.remove("open");
+    document.getElementById("mobileMenuBtn").setAttribute("aria-expanded", "false");
+    document.body.classList.remove("drawer-open");
+}
+
+function toggleMobileSidebar() {
+    if (document.getElementById("appSidebar").classList.contains("open")) closeMobileSidebar();
+    else openMobileSidebar();
+}
+
+function escapeHtml(text) {
+    const div = document.createElement("div");
+    div.textContent = text == null ? "" : String(text);
+    return div.innerHTML;
+}
+
+function formatDate(dateString) {
+    if (!dateString) return "-";
+    const d = new Date(dateString);
+    return Number.isNaN(d.getTime()) ? "-" : d.toLocaleString();
+}
+
+function showToast(message, kind = "success") {
+    const stack = document.getElementById("toastStack");
+    const toast = document.createElement("div");
+    toast.className = "toast-item toast-" + kind;
+    const span = document.createElement("span");
+    span.textContent = message == null ? "" : String(message);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "toast-close";
+    btn.setAttribute("aria-label", "Dismiss notification");
+    btn.innerHTML = "&times;";
+    btn.addEventListener("click", () => toast.remove());
+    toast.append(span, btn);
+    stack.appendChild(toast);
+    setTimeout(() => { if (toast.parentNode) toast.remove(); }, 4500);
+}
+
+function closeSvModal() {
+    document.getElementById("svModalBackdrop").hidden = true;
+    document.getElementById("svModalBody").replaceChildren();
+    document.getElementById("svModalFooter").replaceChildren();
+    document.body.classList.remove("modal-open");
+}
+
+function showConfirmModal(title, message, confirmLabel = "Confirm", danger = false) {
+    return new Promise((resolve) => {
+        document.getElementById("svModalTitle").textContent = title;
+        const body = document.getElementById("svModalBody");
+        body.replaceChildren();
+        const p = document.createElement("p");
+        p.style.cssText = "margin:0;color:var(--muted);line-height:1.6;";
+        p.textContent = message;
+        body.appendChild(p);
+
+        const footer = document.getElementById("svModalFooter");
+        footer.replaceChildren();
+        const cancelBtn = document.createElement("button");
+        cancelBtn.type = "button";
+        cancelBtn.className = "button button-secondary button-sm";
+        cancelBtn.textContent = "Cancel";
+        cancelBtn.addEventListener("click", () => { closeSvModal(); resolve(false); });
+
+        const okBtn = document.createElement("button");
+        okBtn.type = "button";
+        okBtn.className = "button " + (danger ? "button-danger" : "button-primary") + " button-sm";
+        okBtn.textContent = confirmLabel;
+        okBtn.addEventListener("click", () => { closeSvModal(); resolve(true); });
+
+        footer.append(cancelBtn, okBtn);
+        document.getElementById("svModalBackdrop").hidden = false;
+        document.body.classList.add("modal-open");
+        okBtn.focus();
+    });
+}
+
+async function apiJson(url, options = {}) {
+    const res = await fetch(url, { credentials: "same-origin", ...options });
+    if (res.status === 401) {
+        window.location.href = "/login.html";
+        throw new Error("Unauthorized");
     }
+    if (res.status === 204) return null;
+    const text = await res.text();
+    let data = {};
+    try { data = text ? JSON.parse(text) : {}; } catch (_) { data = { message: text }; }
+    if (!res.ok) throw new Error(data.message || data.reason || data.detail || data.error || ("Request failed (" + res.status + ")"));
+    return data;
+}
 
-    function showMessage(message, type = "success") {
-        globalMessage.textContent = message;
-        globalMessage.className = "status-message show " + type;
-
-        window.clearTimeout(showMessage.timer);
-
-        showMessage.timer = window.setTimeout(() => {
-            globalMessage.className = "status-message";
-        }, 4000);
+async function loadCurrentUser() {
+    const res = await fetch("/api/auth/me", { credentials: "same-origin" });
+    if (!res.ok) {
+        window.location.href = "/login.html";
+        return false;
     }
+    const me = await res.json();
+    document.getElementById("userInfo").textContent = `${me.username || "User"} (${me.email})`;
+    return true;
+}
 
-    async function apiRequest(url, options = {}) {
-        const response = await fetch(url, {
-            ...options,
-            credentials: "same-origin",
-            headers: {
-                ...(options.headers || {})
-            }
-        });
-
-        if (!response.ok) {
-            let message = "Request failed. Please try again.";
-
-            try {
-                const data = await response.json();
-                message = data.message || data.reason || data.detail || data.error || message;
-            } catch (_) {
-                // Response may not contain JSON.
-            }
-
-            throw new Error(message);
-        }
-
-        if (response.status === 204) {
-            return null;
-        }
-
-        const contentType = response.headers.get("content-type") || "";
-
-        if (contentType.includes("application/json")) {
-            return response.json();
-        }
-
-        return null;
+async function searchUsers() {
+    const query = document.getElementById("userSearchInput").value.trim();
+    const out = document.getElementById("searchResultsList");
+    if (query.length < 2) {
+        out.innerHTML = `<p style="margin:0;color:var(--muted);font-size:12px;">Type at least 2 characters to search users.</p>`;
+        return;
     }
-
-    function getAvatar(username) {
-        const name = String(username || "U").trim();
-        return escapeHtml(name.charAt(0).toUpperCase());
-    }
-
-    function userCard(user, actionButtons = "") {
-        if (!user) return "";
-
-        return `
-            <div class="user-item">
-                <div class="user-info">
-                    <div class="user-avatar">
-                        ${getAvatar(user.username)}
-                    </div>
-
-                    <div class="user-details">
-                        <strong>${escapeHtml(user.username)}</strong>
-                        <span>${escapeHtml(user.email)}</span>
-                    </div>
+    try {
+        const users = await apiJson("/api/friends/search?query=" + encodeURIComponent(query));
+        out.innerHTML = users.length ? users.map((u) => `
+            <div class="timeline-item">
+                <div>
+                    <div style="font-weight:700;font-size:12px;">${escapeHtml(u.username)}</div>
+                    <div style="color:var(--muted);font-size:11px;">${escapeHtml(u.email)}</div>
                 </div>
+                <button type="button" class="button button-primary button-sm" data-send-email="${escapeHtml(u.email)}">Send Request</button>
+            </div>
+        `).join("") : `<p style="margin:0;color:var(--muted);font-size:12px;">No matching users found.</p>`;
+    } catch (err) {
+        showToast(err.message, "error");
+    }
+}
 
-                <div class="user-actions">
-                    ${actionButtons}
+async function sendFriendRequest(email) {
+    try {
+        await apiJson("/api/friends/requests?recipientEmail=" + encodeURIComponent(email), { method: "POST" });
+        showToast("Friend request sent to " + email);
+        await loadAllFriendData(friendsPageState.page);
+    } catch (err) {
+        showToast(err.message, "error");
+    }
+}
+
+async function loadAllFriendData(page = 0) {
+    friendsPageState.page = page;
+    try {
+        const [received, sent, friendsPage] = await Promise.all([
+            apiJson("/api/friends/requests/received"),
+            apiJson("/api/friends/requests/sent"),
+            apiJson(`/api/friends/paged?page=${page}&size=${friendsPageState.size}`)
+        ]);
+
+        document.getElementById("receivedCountBadge").textContent = received.length;
+        document.getElementById("sentCountBadge").textContent = sent.length;
+
+        document.getElementById("receivedRequestsList").innerHTML = received.length ? received.map((r) => `
+            <div class="timeline-item">
+                <div>
+                    <div style="font-weight:700;font-size:12px;">${escapeHtml(r.sender.username)}</div>
+                    <div style="color:var(--muted);font-size:11px;">${escapeHtml(r.sender.email)}</div>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="button button-primary button-sm" data-respond-id="${r.id}" data-respond-action="accept">Accept</button>
+                    <button type="button" class="button button-danger button-sm" data-respond-id="${r.id}" data-respond-action="reject">Reject</button>
                 </div>
             </div>
-        `;
+        `).join("") : `<p style="margin:0;color:var(--muted);font-size:12px;">No incoming friend requests.</p>`;
+
+        document.getElementById("sentRequestsList").innerHTML = sent.length ? sent.map((r) => `
+            <div class="timeline-item">
+                <div>
+                    <div style="font-weight:700;font-size:12px;">${escapeHtml(r.recipient.username)}</div>
+                    <div style="color:var(--muted);font-size:11px;">${escapeHtml(r.recipient.email)}</div>
+                </div>
+                <button type="button" class="button button-secondary button-sm" data-cancel-req="${r.id}">Cancel</button>
+            </div>
+        `).join("") : `<p style="margin:0;color:var(--muted);font-size:12px;">No pending sent requests.</p>`;
+
+        friendsCache = friendsPage.content || [];
+        document.getElementById("friendsList").innerHTML = friendsCache.length ? friendsCache.map((f) => `
+            <div class="timeline-item">
+                <div>
+                    <div style="font-weight:700;font-size:13px;">${escapeHtml(f.username)}</div>
+                    <div style="color:var(--muted);font-size:11px;">${escapeHtml(f.email)}</div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <a class="button button-primary button-sm" href="/upload.html#upload?shareWith=${encodeURIComponent(f.email)}">Share File</a>
+                    <button type="button" class="button button-danger button-sm" data-remove-friend="${f.id}">Remove</button>
+                </div>
+            </div>
+        `).join("") : `<p style="margin:0;color:var(--muted);font-size:12px;">No friends added yet. Search users above to connect.</p>`;
+
+        renderFriendsPagination(friendsPage);
+    } catch (err) {
+        showToast(err.message, "error");
     }
+}
 
-    function setEmpty(containerId, message) {
-        document.getElementById(containerId).innerHTML = `
-            <div class="empty-state">${escapeHtml(message)}</div>
-        `;
+function renderFriendsPagination(pageData) {
+    const el = document.getElementById("friendsPagination");
+    const total = pageData.totalElements || 0;
+    const page = pageData.page || 0;
+    const totalPages = Math.max(1, pageData.totalPages || 1);
+    el.innerHTML = `
+        <span>Page ${page + 1} of ${totalPages} (${total} friends)</span>
+        <div style="display:flex;gap:8px;">
+            <button type="button" class="button button-secondary button-sm" ${!pageData.hasPrevious ? "disabled" : ""} onclick="loadAllFriendData(${page - 1})">Prev</button>
+            <button type="button" class="button button-secondary button-sm" ${!pageData.hasNext ? "disabled" : ""} onclick="loadAllFriendData(${page + 1})">Next</button>
+        </div>
+    `;
+}
+
+async function respondRequest(id, action) {
+    try {
+        await apiJson(`/api/friends/requests/${id}/${action}`, { method: "POST" });
+        showToast(action === "accept" ? "Friend request accepted." : "Friend request rejected.");
+        await loadAllFriendData(friendsPageState.page);
+    } catch (err) {
+        showToast(err.message, "error");
     }
+}
 
-    function updateCount(elementId, count) {
-        document.getElementById(elementId).textContent = count;
+async function cancelRequest(id) {
+    const ok = await showConfirmModal("Cancel Request", "Withdraw this pending friend request?", "Cancel Request", true);
+    if (!ok) return;
+    try {
+        await apiJson(`/api/friends/requests/${id}`, { method: "DELETE" });
+        showToast("Friend request cancelled.");
+        await loadAllFriendData(friendsPageState.page);
+    } catch (err) {
+        showToast(err.message, "error");
     }
+}
 
-
-    // CURRENT USER
-    async function loadCurrentUser() {
-        try {
-            const response = await fetch("/api/auth/me", { credentials: "same-origin" });
-            if (response.status === 401 || response.status === 403) {
-                window.location.href = "/login.html";
-                return;
-            }
-            if (!response.ok) throw new Error("Unable to load user");
-            const data = await response.json();
-
-            const email = typeof data === "string"
-                ? data
-                : data?.email || data?.username || "Account";
-
-            document.getElementById("sidebarEmail").textContent = email;
-
-        } catch (error) {
-            console.error("Could not load current user:", error);
-            document.getElementById("sidebarEmail").textContent = "Account";
-        }
+async function removeFriend(id) {
+    const friend = friendsCache.find((f) => String(f.id) === String(id));
+    const username = friend ? friend.username : "this collaborator";
+    const ok = await showConfirmModal("Remove Friend", `Remove ${username} from your trusted friends list? Existing explicit file shares must be revoked separately if needed.`, "Remove", true);
+    if (!ok) return;
+    try {
+        await apiJson(`/api/friends/${id}`, { method: "DELETE" });
+        showToast(`${username} removed from friends.`);
+        await loadAllFriendData(friendsPageState.page);
+    } catch (err) {
+        showToast(err.message, "error");
     }
-
-
-    // SEARCH USERS
-    document.getElementById("searchForm").addEventListener("submit", async function(event) {
-        event.preventDefault();
-
-        const query = document.getElementById("searchInput").value.trim();
-        const results = document.getElementById("searchResults");
-
-        if (!query) {
-            showMessage("Please enter a username or email.", "error");
-            return;
-        }
-
-        results.innerHTML = '<div class="loading-state">Searching users...</div>';
-
-        try {
-            const users = await apiRequest(
-                `${API}/search?query=${encodeURIComponent(query)}`
-            );
-
-            if (!Array.isArray(users) || users.length === 0) {
-                setEmpty("searchResults", "No users found.");
-                return;
-            }
-
-            results.innerHTML = users.map(user => {
-                const button = `
-                    <button
-                        class="action-button primary-action"
-                        onclick="sendFriendRequest('${encodeURIComponent(user.email)}')">
-                        Add Friend
-                    </button>
-                `;
-
-                return userCard(user, button);
-            }).join("");
-
-        } catch (error) {
-            setEmpty("searchResults", "Unable to search users.");
-            showMessage(error.message, "error");
-        }
-    });
-
-
-    // SEND FRIEND REQUEST
-    async function sendFriendRequest(encodedEmail) {
-        const email = decodeURIComponent(encodedEmail);
-
-        try {
-            await apiRequest(
-                `${API}/requests?recipientEmail=${encodeURIComponent(email)}`,
-                { method: "POST" }
-            );
-
-            showMessage("Friend request sent successfully.");
-
-            await loadSentRequests();
-
-        } catch (error) {
-            showMessage(error.message, "error");
-        }
-    }
-
-
-    // LOAD INCOMING REQUESTS
-    async function loadReceivedRequests() {
-        const container = document.getElementById("receivedRequests");
-
-        try {
-            const requests = await apiRequest(`${API}/requests/received`);
-
-            const list = Array.isArray(requests) ? requests : [];
-
-            updateCount("receivedCount", list.length);
-
-            if (list.length === 0) {
-                setEmpty("receivedRequests", "No incoming friend requests.");
-                return;
-            }
-
-            container.innerHTML = list.map(request => {
-                const sender = request.sender;
-
-                const buttons = `
-                    <button
-                        class="action-button primary-action"
-                        onclick="acceptRequest(${Number(request.id)})">
-                        Accept
-                    </button>
-
-                    <button
-                        class="action-button danger-action"
-                        onclick="rejectRequest(${Number(request.id)})">
-                        Reject
-                    </button>
-                `;
-
-                return userCard(sender, buttons);
-            }).join("");
-
-        } catch (error) {
-            setEmpty("receivedRequests", "Could not load incoming requests.");
-            console.error(error);
-        }
-    }
-
-
-    // ACCEPT REQUEST
-    async function acceptRequest(id) {
-        try {
-            await apiRequest(`${API}/requests/${id}/accept`, {
-                method: "POST"
-            });
-
-            showMessage("Friend request accepted.");
-
-            await refreshFriendData();
-
-        } catch (error) {
-            showMessage(error.message, "error");
-        }
-    }
-
-
-    // REJECT REQUEST
-    async function rejectRequest(id) {
-        try {
-            await apiRequest(`${API}/requests/${id}/reject`, {
-                method: "POST"
-            });
-
-            showMessage("Friend request rejected.");
-
-            await loadReceivedRequests();
-
-        } catch (error) {
-            showMessage(error.message, "error");
-        }
-    }
-
-
-    // LOAD SENT REQUESTS
-    async function loadSentRequests() {
-        const container = document.getElementById("sentRequests");
-
-        try {
-            const requests = await apiRequest(`${API}/requests/sent`);
-
-            const list = Array.isArray(requests) ? requests : [];
-
-            updateCount("sentCount", list.length);
-
-            if (list.length === 0) {
-                setEmpty("sentRequests", "No pending sent requests.");
-                return;
-            }
-
-            container.innerHTML = list.map(request => {
-                const recipient = request.recipient;
-
-                const buttons = `
-                    <button
-                        class="action-button danger-action"
-                        onclick="cancelRequest(${Number(request.id)})">
-                        Cancel Request
-                    </button>
-                `;
-
-                return userCard(recipient, buttons);
-            }).join("");
-
-        } catch (error) {
-            setEmpty("sentRequests", "Could not load sent requests.");
-            console.error(error);
-        }
-    }
-
-
-    // CANCEL SENT REQUEST
-    async function cancelRequest(id) {
-        try {
-            await apiRequest(`${API}/requests/${id}`, {
-                method: "DELETE"
-            });
-
-            showMessage("Friend request cancelled.");
-
-            await loadSentRequests();
-
-        } catch (error) {
-            showMessage(error.message, "error");
-        }
-    }
-
-
-    // LOAD FRIENDS
-    async function loadFriends() {
-        const container = document.getElementById("friendsList");
-
-        try {
-            const friends = await apiRequest(API);
-
-            const list = Array.isArray(friends) ? friends : [];
-
-            updateCount("friendsCount", list.length);
-
-            if (list.length === 0) {
-                setEmpty("friendsList", "You haven't added any friends yet.");
-                return;
-            }
-
-            container.innerHTML = list.map(friend => {
-                const buttons = `
-                    <button
-                        class="action-button danger-action"
-                        onclick="removeFriend(${Number(friend.id)})">
-                        Remove Friend
-                    </button>
-                `;
-
-                return userCard(friend, buttons);
-            }).join("");
-
-        } catch (error) {
-            setEmpty("friendsList", "Could not load your friends.");
-            console.error(error);
-        }
-    }
-
-
-    // REMOVE FRIEND
-    async function removeFriend(friendId) {
-        const confirmed = window.confirm(
-            "Are you sure you want to remove this friend?"
-        );
-
-        if (!confirmed) return;
-
-        try {
-            await apiRequest(`${API}/${friendId}`, {
-                method: "DELETE"
-            });
-
-            showMessage("Friend removed successfully.");
-
-            await loadFriends();
-
-        } catch (error) {
-            showMessage(error.message, "error");
-        }
-    }
-
-
-    // REFRESH ALL FRIEND DATA
-    async function refreshFriendData() {
-        await Promise.all([
-            loadReceivedRequests(),
-            loadSentRequests(),
-            loadFriends()
+}
+
+async function loadNotifications() {
+    try {
+        const [items, countRes] = await Promise.all([
+            apiJson("/api/notifications"),
+            apiJson("/api/notifications/unread-count")
         ]);
-    }
+        const unread = countRes.unreadCount || 0;
+        const badge = document.getElementById("notificationCount");
+        const sideBadge = document.getElementById("sidebarNotifBadge");
+        badge.textContent = unread > 99 ? "99+" : unread;
+        badge.hidden = unread <= 0;
+        sideBadge.textContent = unread > 99 ? "99+" : unread;
+        sideBadge.hidden = unread <= 0;
 
+        document.getElementById("notificationList").innerHTML = items.length ? items.slice(0, 15).map((n) => `
+            <div class="notification-item ${n.read ? "" : "unread"}" role="button" tabindex="0" data-notif-id="${n.id}" data-notif-type="${escapeHtml(n.type || "")}">
+                <div class="notification-title">${escapeHtml(formatNotifType(n.type))}</div>
+                <div class="notification-message">${escapeHtml(n.message)}</div>
+                <div class="notification-time">${escapeHtml(formatDate(n.createdAt))}</div>
+            </div>
+        `).join("") : `<p class="empty-notifications">No notifications yet.</p>`;
+    } catch (_) {}
+}
 
-    // LOGOUT
-    document.getElementById("logoutButton").addEventListener("click", async function() {
+async function markNotificationRead(id, notifType) {
+    await apiJson(`/api/notifications/${id}/read`, { method: "PATCH" }).catch(() => {});
+    await loadNotifications();
+    const targetUrl = getNotifPageUrl(notifType);
+    if (targetUrl) window.location.href = targetUrl;
+}
+
+function connectNotificationStream() {
+    if (eventSource) return;
+    eventSource = new EventSource("/api/notifications/stream");
+    eventSource.addEventListener("notification", (evt) => {
         try {
-            await apiRequest("/api/auth/logout", {
-                method: "POST"
-            });
-
-            window.location.href = "/login.html";
-
-        } catch (error) {
-            showMessage("Logout failed. Please try again.", "error");
-        }
-    });
-
-
-    // INITIALIZE PAGE
-    async function initializeFriendsPage() {
-        await loadCurrentUser();
-        await refreshFriendData();
-    }
-
-    initializeFriendsPage();
-
-    (function () {
-        const notificationButton = document.getElementById("notificationButton");
-        const notificationPanel = document.getElementById("notificationPanel");
-        const notificationCount = document.getElementById("notificationCount");
-        const notificationList = document.getElementById("notificationList");
-        const markAllReadButton = document.getElementById("markAllReadButton");
-
-        if (!notificationButton || !notificationPanel) return;
-
-        function formatTypeLabel(type) {
-            const labels = {
-                FRIEND_REQUEST: "Friend Request",
-                FRIEND_REQUEST_ACCEPTED: "Request Accepted",
-                FRIEND_REQUEST_REJECTED: "Request Declined",
-                FILE_RECEIVED: "File Received",
-                FILE_SHARED: "File Shared",
-                ACCESS_REVOKED: "Access Revoked"
-            };
-            return labels[type] || String(type || "Update").replace(/_/g, " ");
-        }
-
-        function updateBadge(count) {
-            notificationCount.textContent = count > 99 ? "99+" : String(count);
-            notificationCount.hidden = count === 0;
-        }
-
-        function renderNotifications(notifications) {
-            notificationList.replaceChildren();
-            if (!notifications.length) {
-                const empty = document.createElement("p");
-                empty.className = "notification-empty";
-                empty.textContent = "You're all caught up!";
-                notificationList.appendChild(empty);
-                return;
-            }
-            notifications.forEach(n => {
-                const item = document.createElement("div");
-                item.className = "notification-item" + (n.read ? "" : " unread");
-
-                const tag = document.createElement("span");
-                tag.className = "notification-type-tag" + (n.type === "ACCESS_REVOKED" ? " revoked" : "");
-                tag.textContent = formatTypeLabel(n.type);
-
-                const msg = document.createElement("p");
-                msg.className = "notification-message";
-                msg.textContent = n.message;
-
-                const time = document.createElement("span");
-                time.className = "notification-time";
-                const d = new Date(n.createdAt);
-                time.textContent = Number.isNaN(d.getTime()) ? "Recently" : d.toLocaleString();
-
-                item.append(tag, msg, time);
-                if (!n.read) {
-                    item.addEventListener("click", async () => {
-                        await apiRequest(`/api/notifications/${encodeURIComponent(n.id)}/read`, { method: "PATCH" });
-                        await loadNotifications();
-                    });
-                }
-                notificationList.appendChild(item);
-            });
-        }
-
-        async function loadNotifications() {
-            try {
-                const [list, unread] = await Promise.all([
-                    apiRequest("/api/notifications"),
-                    apiRequest("/api/notifications/unread-count")
-                ]);
-                renderNotifications(Array.isArray(list) ? list : []);
-                updateBadge(unread?.count || 0);
-            } catch (err) {
-                console.error("Failed to load notifications:", err);
-            }
-        }
-
-        let stream = null;
-        function connectStream() {
-            if (!window.EventSource) return;
-            if (stream) stream.close();
-            stream = new EventSource("/api/notifications/stream");
-            stream.addEventListener("notification", event => {
-                try {
-                    const incoming = JSON.parse(event.data);
-                    showMessage(incoming.message, "success");
-                    loadNotifications();
-                    if (String(incoming.type || "").startsWith("FRIEND_REQUEST")) {
-                        refreshFriendData();
-                    }
-                } catch (_) {}
-            });
-            stream.onerror = () => {
-                if (stream) {
-                    stream.close();
-                    stream = null;
-                }
-                setTimeout(connectStream, 5000);
-            };
-        }
-
-        notificationButton.addEventListener("click", () => {
-            const opening = notificationPanel.hidden;
-            notificationPanel.hidden = !opening;
-            if (opening) loadNotifications();
-        });
-
-        markAllReadButton.addEventListener("click", async () => {
-            await apiRequest("/api/notifications/read-all", { method: "PATCH" });
-            await loadNotifications();
-        });
-
-        document.addEventListener("click", event => {
-            if (!event.target.closest(".notification-container")) {
-                notificationPanel.hidden = true;
-            }
-        });
-
+            const payload = JSON.parse(evt.data);
+            showToast(`${formatNotifType(payload.type)}: ${payload.message || ""}`, "info");
+        } catch (_) {}
         loadNotifications();
-        connectStream();
-        setInterval(loadNotifications, 30000);
-    })();
+        loadAllFriendData(friendsPageState.page);
+    });
+    eventSource.onerror = () => {
+        if (eventSource) { eventSource.close(); eventSource = null; }
+        setTimeout(connectNotificationStream, 15000);
+    };
+}
 
+async function logoutUser() {
+    const ok = await showConfirmModal("Sign Out", "Sign out of your SecureVault session?", "Sign Out", false);
+    if (!ok) return;
+    await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
+    window.location.href = "/login.html";
+}
+
+/* ===== Event Listeners & Delegation ===== */
+document.getElementById("mobileMenuBtn").addEventListener("click", toggleMobileSidebar);
+document.getElementById("sidebarOverlay").addEventListener("click", closeMobileSidebar);
+document.getElementById("logoutBtn").addEventListener("click", logoutUser);
+document.getElementById("searchUsersBtn").addEventListener("click", searchUsers);
+document.getElementById("refreshFriendsBtn").addEventListener("click", () => loadAllFriendData(friendsPageState.page));
+
+document.getElementById("userSearchInput").addEventListener("input", () => {
+    clearTimeout(searchDebounce);
+    searchDebounce = setTimeout(searchUsers, 280);
+});
+
+document.getElementById("searchResultsList").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-send-email]");
+    if (btn) sendFriendRequest(btn.dataset.sendEmail);
+});
+
+document.getElementById("receivedRequestsList").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-respond-id]");
+    if (btn) respondRequest(btn.dataset.respondId, btn.dataset.respondAction);
+});
+
+document.getElementById("sentRequestsList").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-cancel-req]");
+    if (btn) cancelRequest(btn.dataset.cancelReq);
+});
+
+document.getElementById("friendsList").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-remove-friend]");
+    if (btn) removeFriend(btn.dataset.removeFriend);
+});
+
+document.getElementById("notificationBtn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const panel = document.getElementById("notificationPanel");
+    const nextHidden = !panel.hidden;
+    panel.hidden = nextHidden;
+    document.getElementById("notificationBtn").setAttribute("aria-expanded", String(!nextHidden));
+    if (!nextHidden) loadNotifications();
+});
+
+document.getElementById("notificationList").addEventListener("click", (e) => {
+    const item = e.target.closest("[data-notif-id]");
+    if (item) markNotificationRead(item.dataset.notifId, item.dataset.notifType);
+});
+
+document.getElementById("notificationList").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+        const item = e.target.closest("[data-notif-id]");
+        if (item) { e.preventDefault(); markNotificationRead(item.dataset.notifId, item.dataset.notifType); }
+    }
+});
+
+document.getElementById("markAllReadBtn").addEventListener("click", async () => {
+    await apiJson("/api/notifications/read-all", { method: "PATCH" }).catch(() => {});
+    await loadNotifications();
+});
+
+document.getElementById("svModalBackdrop").addEventListener("click", (e) => {
+    if (e.target.id === "svModalBackdrop") closeSvModal();
+});
+
+document.addEventListener("click", (e) => {
+    const wrapper = document.querySelector(".notification-wrapper");
+    if (wrapper && !wrapper.contains(e.target)) {
+        document.getElementById("notificationPanel").hidden = true;
+        document.getElementById("notificationBtn").setAttribute("aria-expanded", "false");
+    }
+});
+
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+        document.getElementById("notificationPanel").hidden = true;
+        document.getElementById("notificationBtn").setAttribute("aria-expanded", "false");
+        closeSvModal();
+        closeMobileSidebar();
+    }
+});
+
+(async function initFriendsPage() {
+    const ok = await loadCurrentUser();
+    if (!ok) return;
+    await loadAllFriendData(0);
+    loadNotifications();
+    connectNotificationStream();
+})();
 </script>
-
 </body>
 </html>

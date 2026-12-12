@@ -15,6 +15,7 @@ public class FileSystemKeyStorageProvider implements KeyStorageProvider {
 
     private final Path keyDirectory;
     private final Path registryFile;
+    private final Path activeKekFile;
 
     public FileSystemKeyStorageProvider() {
         this(Paths.get("keys").toAbsolutePath().normalize());
@@ -23,16 +24,25 @@ public class FileSystemKeyStorageProvider implements KeyStorageProvider {
     public FileSystemKeyStorageProvider(Path keyDirectory) {
         this.keyDirectory = keyDirectory;
         this.registryFile = keyDirectory.resolve("key-registry.txt");
+        this.activeKekFile = keyDirectory.resolve("active-kek.txt");
     }
 
     private Path getKeyPath(String keyVersion) {
 
-        return switch (keyVersion) {
-            case "v1" -> keyDirectory.resolve("aes-256.key");
-            case "v2" -> keyDirectory.resolve("aes-256-v2.key");
-            default -> throw new IllegalArgumentException(
-                    "Unsupported key version: " + keyVersion);
-        };
+        if ("v1".equals(keyVersion)) {
+            return keyDirectory.resolve("aes-256.key");
+        }
+        if ("v2".equals(keyVersion)) {
+            return keyDirectory.resolve("aes-256-v2.key");
+        }
+        if ("totp-kek".equals(keyVersion)) {
+            return keyDirectory.resolve("totp-kek.key");
+        }
+        if (keyVersion != null && keyVersion.matches("^kek-v\\d+$")) {
+            return keyDirectory.resolve("aes-256-" + keyVersion + ".key");
+        }
+        throw new IllegalArgumentException(
+                "Unsupported key version: " + keyVersion);
     }
 
     private java.util.Set<String> loadRegisteredVersions()
@@ -122,5 +132,25 @@ public class FileSystemKeyStorageProvider implements KeyStorageProvider {
     public boolean keyExists(String keyVersion) throws Exception {
 
         return Files.isRegularFile(getKeyPath(keyVersion));
+    }
+
+    @Override
+    public synchronized String getActiveKekVersion() throws Exception {
+        if (Files.isRegularFile(activeKekFile)) {
+            String value = Files.readString(activeKekFile).trim();
+            if (value.matches("^kek-v\\d+$")) {
+                return value;
+            }
+        }
+        return "kek-v3";
+    }
+
+    @Override
+    public synchronized void setActiveKekVersion(String keyVersion) throws Exception {
+        if (keyVersion == null || !keyVersion.matches("^kek-v\\d+$")) {
+            throw new IllegalArgumentException("Invalid KEK version: " + keyVersion);
+        }
+        Files.createDirectories(keyDirectory);
+        Files.writeString(activeKekFile, keyVersion);
     }
 }
