@@ -256,18 +256,19 @@
                         </div>
                     </div>
 
-                    <div id="dropZone" class="drop-zone">
+                    <div id="dropZone" class="drop-zone" role="button" tabindex="0" aria-label="Drag and drop files here or click to browse files">
                         <div class="upload-symbol" aria-hidden="true">
                             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                         </div>
-                        <h3>Drag &amp; drop files here</h3>
+                        <h3>Drag &amp; drop files, or click to browse</h3>
                         <p>Multi-file batches supported &middot; Auto-chunked streaming above 5 MB</p>
                         <input id="fileInput" type="file" multiple class="file-picker" aria-label="Select files to upload">
-                        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-                            <button type="button" class="button button-secondary" id="chooseFilesBtn">Browse Files</button>
-                            <button type="button" id="startUploadBtn" class="button button-primary" onclick="processUploadQueue()">Encrypt &amp; Upload Queue</button>
-                            <button type="button" id="clearQueueBtn" class="button button-ghost button-sm" hidden onclick="clearCompletedUploads()">Clear Done</button>
-                        </div>
+                        <button type="button" class="button button-secondary" id="chooseFilesBtn">Drag &amp; Drop or Browse Files</button>
+                    </div>
+
+                    <div class="drop-zone-actions">
+                        <button type="button" id="startUploadBtn" class="button button-primary" onclick="processUploadQueue()">Encrypt &amp; Upload Queue</button>
+                        <button type="button" id="clearQueueBtn" class="button button-ghost button-sm" hidden onclick="clearCompletedUploads()">Clear Done</button>
                     </div>
 
                     <div id="transferStageStepper" class="transfer-stepper" hidden aria-label="Transfer encryption pipeline">
@@ -364,7 +365,7 @@
                                 <label class="sv-label" for="shareMaxDownloadsInput">Download Limit</label>
                                 <div class="stepper">
                                     <button type="button" id="stepperMinus" aria-label="Decrease download limit">&minus;</button>
-                                    <input type="number" min="0" id="shareMaxDownloadsInput" placeholder="&#8734;" aria-label="Max downloads (0 or blank for unlimited)">
+                                    <input type="number" min="0" id="shareMaxDownloadsInput" placeholder="No limit" aria-label="Max downloads (0 or blank for unlimited)">
                                     <button type="button" id="stepperPlus" aria-label="Increase download limit">+</button>
                                 </div>
                             </div>
@@ -997,6 +998,7 @@ function openCustomModal(title, bodyHtml, sizeClass = "", footerButtons = []) {
     }
     document.getElementById("svModalBackdrop").hidden = false;
     document.body.classList.add("modal-open");
+    if (window.SVUI?.initCustomSelects) window.SVUI.initCustomSelects(document.getElementById("svModalBody"));
     if (window.SVUI) releaseModalTrap = window.SVUI.trapFocus(box);
 }
 
@@ -1888,7 +1890,21 @@ function closePreviewModal() {
 function setupDropZone() {
     const dz = document.getElementById("dropZone");
     const fi = document.getElementById("fileInput");
-    document.getElementById("chooseFilesBtn").addEventListener("click", () => fi.click());
+    const browseBtn = document.getElementById("chooseFilesBtn");
+    browseBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        fi.click();
+    });
+    dz.addEventListener("click", (e) => {
+        if (e.target === fi) return;
+        fi.click();
+    });
+    dz.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            fi.click();
+        }
+    });
     fi.addEventListener("change", () => {
         if (fi.files.length) enqueueFiles(fi.files);
         fi.value = "";

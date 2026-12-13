@@ -939,6 +939,217 @@
     else if (typeof mq.addListener === "function") mq.addListener(handler);
   }
 
+  /* ===== Accessible Custom Glass Selects (preserves native <select> DOM API) ===== */
+  let openSelectState = null;
+
+  function closeOpenSelect(restoreFocus = false) {
+    if (!openSelectState) return;
+    const { menu, trigger, cleanup } = openSelectState;
+    openSelectState = null;
+    trigger.setAttribute("aria-expanded", "false");
+    menu.remove();
+    cleanup();
+    if (restoreFocus) trigger.focus({ preventScroll: true });
+  }
+
+  function initCustomSelects(root = document) {
+    if (!root || typeof root.querySelectorAll !== "function") return;
+    const nativeValueDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+
+    root.querySelectorAll("select.sv-select").forEach((sel) => {
+      if (sel.dataset.svCustomSelect === "1") {
+        if (sel._svSyncSelect) sel._svSyncSelect();
+        return;
+      }
+      sel.dataset.svCustomSelect = "1";
+
+      const wrap = document.createElement("div");
+      wrap.className = "sv-select-wrap";
+      if (sel.style.flex) wrap.style.flex = sel.style.flex;
+      if (sel.style.width === "auto") {
+        wrap.style.width = "auto";
+        wrap.style.minWidth = "168px";
+      } else if (sel.style.width) {
+        wrap.style.width = sel.style.width;
+      }
+
+      const trigger = document.createElement("button");
+      trigger.type = "button";
+      trigger.className = "sv-select-trigger";
+      trigger.setAttribute("aria-haspopup", "listbox");
+      trigger.setAttribute("aria-expanded", "false");
+      if (sel.style.minHeight) trigger.style.minHeight = sel.style.minHeight;
+      const ariaLbl = sel.getAttribute("aria-label");
+      if (ariaLbl) trigger.setAttribute("aria-label", ariaLbl);
+      const lbl = sel.id ? document.querySelector(`label[for="${sel.id}"]`) : null;
+      if (lbl) trigger.setAttribute("aria-labelledby", lbl.id || (lbl.id = "lbl-" + sel.id));
+
+      const valSpan = document.createElement("span");
+      valSpan.className = "sv-select-value";
+      const chevSpan = document.createElement("span");
+      chevSpan.className = "sv-select-chevron";
+      chevSpan.setAttribute("aria-hidden", "true");
+      chevSpan.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+      trigger.append(valSpan, chevSpan);
+
+      sel.parentNode.insertBefore(wrap, sel);
+      wrap.append(sel, trigger);
+      sel.classList.add("sv-select-native");
+      sel.tabIndex = -1;
+      sel.setAttribute("aria-hidden", "true");
+
+      const syncTrigger = () => {
+        const opt = sel.options[sel.selectedIndex] || sel.options[0];
+        const text = opt ? opt.textContent : "Select...";
+        valSpan.textContent = text;
+        valSpan.classList.toggle("is-placeholder", !sel.value && /^(--|Select|Upload a file)/i.test(text.trim()));
+        trigger.disabled = sel.disabled;
+      };
+      sel._svSyncSelect = syncTrigger;
+
+      if (nativeValueDesc && nativeValueDesc.configurable) {
+        Object.defineProperty(sel, "value", {
+          configurable: true,
+          get() { return nativeValueDesc.get.call(this); },
+          set(v) {
+            nativeValueDesc.set.call(this, v);
+            syncTrigger();
+          }
+        });
+      }
+
+      sel.addEventListener("change", syncTrigger);
+      sel.addEventListener("focus", () => trigger.focus({ preventScroll: true }));
+
+      const mo = new MutationObserver(syncTrigger);
+      mo.observe(sel, { childList: true, subtree: true, characterData: true, attributes: true });
+
+      const openMenu = () => {
+        if (openSelectState && openSelectState.sel === sel) {
+          closeOpenSelect(true);
+          return;
+        }
+        closeOpenSelect(false);
+        const options = Array.from(sel.options);
+        if (!options.length) return;
+
+        const menu = document.createElement("div");
+        menu.className = "sv-select-menu";
+        menu.setAttribute("role", "listbox");
+        if (trigger.getAttribute("aria-label")) menu.setAttribute("aria-label", trigger.getAttribute("aria-label"));
+
+        let highlightedIdx = Math.max(0, sel.selectedIndex);
+        const optionEls = options.map((opt, idx) => {
+          const item = document.createElement("button");
+          item.type = "button";
+          item.className = "sv-select-option";
+          item.setAttribute("role", "option");
+          item.disabled = opt.disabled;
+          const selected = idx === sel.selectedIndex;
+          item.setAttribute("aria-selected", selected ? "true" : "false");
+          if (idx === highlightedIdx) item.classList.add("is-highlighted");
+
+          const labelSpan = document.createElement("span");
+          labelSpan.textContent = opt.textContent;
+          const checkSpan = document.createElement("span");
+          checkSpan.className = "sv-select-check";
+          checkSpan.setAttribute("aria-hidden", "true");
+          checkSpan.innerHTML = ICONS.check;
+          item.append(labelSpan, checkSpan);
+
+          item.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            if (opt.disabled) return;
+            sel.selectedIndex = idx;
+            syncTrigger();
+            sel.dispatchEvent(new Event("change", { bubbles: true }));
+            closeOpenSelect(true);
+          });
+          item.addEventListener("pointerenter", () => {
+            highlightedIdx = idx;
+            optionEls.forEach((o, i) => o.classList.toggle("is-highlighted", i === idx));
+          }, { passive: true });
+          menu.appendChild(item);
+          return item;
+        });
+
+        document.body.appendChild(menu);
+        const rect = trigger.getBoundingClientRect();
+        const estHeight = Math.min(256, options.length * 38 + 14);
+        const spaceBelow = window.innerHeight - rect.bottom - 10;
+        const openUp = spaceBelow < estHeight && rect.top > spaceBelow;
+        menu.style.left = Math.max(8, Math.min(window.innerWidth - rect.width - 8, rect.left)) + "px";
+        menu.style.width = Math.max(rect.width, 160) + "px";
+        if (openUp) {
+          menu.style.bottom = (window.innerHeight - rect.top + 6) + "px";
+        } else {
+          menu.style.top = (rect.bottom + 6) + "px";
+        }
+
+        trigger.setAttribute("aria-expanded", "true");
+        optionEls[highlightedIdx]?.scrollIntoView({ block: "nearest" });
+
+        const onOutside = (e) => {
+          if (!menu.contains(e.target) && !trigger.contains(e.target)) closeOpenSelect(false);
+        };
+        const onKey = (e) => {
+          if (e.key === "Escape") { e.preventDefault(); closeOpenSelect(true); return; }
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            highlightedIdx = (highlightedIdx + 1) % optionEls.length;
+            optionEls.forEach((o, i) => o.classList.toggle("is-highlighted", i === highlightedIdx));
+            optionEls[highlightedIdx]?.scrollIntoView({ block: "nearest" });
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            highlightedIdx = (highlightedIdx - 1 + optionEls.length) % optionEls.length;
+            optionEls.forEach((o, i) => o.classList.toggle("is-highlighted", i === highlightedIdx));
+            optionEls[highlightedIdx]?.scrollIntoView({ block: "nearest" });
+          } else if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            optionEls[highlightedIdx]?.click();
+          } else if (e.key === "Tab") {
+            closeOpenSelect(false);
+          }
+        };
+        const onViewportChange = (ev) => {
+          if (ev.target && menu.contains(ev.target)) return;
+          closeOpenSelect(false);
+        };
+
+        document.addEventListener("pointerdown", onOutside, { passive: true });
+        document.addEventListener("keydown", onKey);
+        window.addEventListener("scroll", onViewportChange, { passive: true, capture: true });
+        window.addEventListener("resize", onViewportChange, { passive: true });
+
+        openSelectState = {
+          sel,
+          menu,
+          trigger,
+          cleanup: () => {
+            document.removeEventListener("pointerdown", onOutside);
+            document.removeEventListener("keydown", onKey);
+            window.removeEventListener("scroll", onViewportChange, { capture: true });
+            window.removeEventListener("resize", onViewportChange);
+          }
+        };
+      };
+
+      trigger.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openMenu();
+      });
+      trigger.addEventListener("keydown", (e) => {
+        if ((e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === " ") &&
+            !(openSelectState && openSelectState.sel === sel)) {
+          e.preventDefault();
+          openMenu();
+        }
+      });
+
+      syncTrigger();
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     applyTheme(getCurrentTheme());
     mountThemeToggles(document);
@@ -951,6 +1162,7 @@
     initHeroParallax();
     bindInteractiveCardsAndButtons(document);
     bindGlobalButtonRipples();
+    initCustomSelects(document);
     initScrollReveal();
     initCommandPaletteShortcut();
   });
@@ -963,6 +1175,7 @@
     buildCountdownRingSvg,
     buildConfettiBurstHtml,
     bindSpotlightCards: bindInteractiveCardsAndButtons,
+    initCustomSelects,
     initScrollReveal,
     enhanceToast,
     trapFocus,
