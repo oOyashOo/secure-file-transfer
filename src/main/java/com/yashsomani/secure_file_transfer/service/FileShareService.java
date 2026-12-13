@@ -216,7 +216,7 @@ public class FileShareService {
 
         String normalized = expiryPreset == null ? "" : expiryPreset.trim().toUpperCase(Locale.ROOT);
 
-        if (normalized.isEmpty() || "NONE".equals(normalized)) {
+        if (normalized.isEmpty() || "NONE".equals(normalized) || "NEVER".equals(normalized)) {
             if (customExpiresAt != null) {
                 if (!customExpiresAt.isAfter(now)) {
                     throw new IllegalArgumentException("Expiry date must be in the future.");

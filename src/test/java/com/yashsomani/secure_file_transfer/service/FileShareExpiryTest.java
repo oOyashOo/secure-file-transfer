@@ -94,6 +94,12 @@ class FileShareExpiryTest {
                 file.getId(), r3.getEmail(), sender.getEmail(), "7D", null);
         assertTrue(s7d.getExpiresAt().isAfter(s24h.getExpiresAt()));
 
+        User rNever = createUser("rnever");
+        FileShareResponse sNever = fileShareService.shareFile(
+                file.getId(), rNever.getEmail(), sender.getEmail(), "NEVER", null);
+        assertNull(sNever.getExpiresAt());
+        assertFalse(sNever.isExpired());
+
         User r4 = createUser("r4");
         assertThrows(IllegalArgumentException.class, () ->
                 fileShareService.shareFile(
