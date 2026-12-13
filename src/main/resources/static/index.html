@@ -280,8 +280,13 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { closePolicyModal(); closeDrawer(); }
 });
 
-fetch("/api/auth/me", { credentials: "same-origin" })
-    .then((res) => { if (res.ok) window.location.replace("/upload.html"); })
+fetch("/api/auth/me", { credentials: "same-origin", redirect: "manual" })
+    .then((res) => {
+        const ct = (res.headers.get("content-type") || "").toLowerCase();
+        if (res.status === 200 && ct.includes("application/json")) {
+            window.location.replace("/upload.html");
+        }
+    })
     .catch(() => {});
 </script>
 </body>

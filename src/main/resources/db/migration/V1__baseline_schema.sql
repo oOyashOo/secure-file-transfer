@@ -16,9 +16,12 @@ CREATE TABLE IF NOT EXISTS users (
     two_factor_enabled BIT(1) NOT NULL DEFAULT b'0',
     two_factor_secret VARCHAR(512) NULL,
     pending_two_factor_secret VARCHAR(512) NULL,
+    auth_provider VARCHAR(32) NULL DEFAULT 'LOCAL',
+    google_sub VARCHAR(128) NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uk_users_username (username),
-    UNIQUE KEY uk_users_email (email)
+    UNIQUE KEY uk_users_email (email),
+    UNIQUE KEY uk_users_google_sub (google_sub)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS folders (

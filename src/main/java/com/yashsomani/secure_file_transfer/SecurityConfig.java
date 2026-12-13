@@ -1,6 +1,9 @@
 package com.yashsomani.secure_file_transfer;
 
+import com.yashsomani.secure_file_transfer.security.OAuth2LoginFailureHandler;
+import com.yashsomani.secure_file_transfer.security.OAuth2LoginSuccessHandler;
 import com.yashsomani.secure_file_transfer.security.SessionTrackingFilter;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -10,6 +13,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.header.HeaderWriter;
@@ -47,7 +51,10 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            SessionTrackingFilter sessionTrackingFilter) throws Exception {
+            SessionTrackingFilter sessionTrackingFilter,
+            ObjectProvider<ClientRegistrationRepository> clientRegistrationRepositoryProvider,
+            OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler,
+            OAuth2LoginFailureHandler oAuth2LoginFailureHandler) throws Exception {
 
         http
             // CSRF disabled for REST API with same-origin session auth.
@@ -80,6 +87,9 @@ public class SecurityConfig {
                     "/api/auth/register",
                     "/api/auth/login",
                     "/api/auth/login/verify-2fa",
+                    "/api/auth/oauth2/status",
+                    "/oauth2/**",
+                    "/login/oauth2/**",
                     "/api/auth/verify-email",
                     "/api/auth/password-reset/**",
                     "/api/share-links/public/**"
@@ -88,7 +98,25 @@ public class SecurityConfig {
                 .anyRequest().authenticated()
             )
             .addFilterBefore(sessionTrackingFilter, AuthorizationFilter.class)
+            .exceptionHandling(ex -> ex
+                // Keep REST API endpoints returning 401 instead of 302 redirecting to /login.html
+                // when oauth2Login() is active, so fetch("/api/auth/me") never mistakes HTML for auth.
+                .defaultAuthenticationEntryPointFor(
+                    (request, response, authException) ->
+                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized"),
+                    request -> request.getRequestURI().startsWith("/api/")
+                )
+            );
 
+        if (clientRegistrationRepositoryProvider.getIfAvailable() != null) {
+            http.oauth2Login(oauth -> oauth
+                .loginPage("/login.html")
+                .successHandler(oAuth2LoginSuccessHandler)
+                .failureHandler(oAuth2LoginFailureHandler)
+            );
+        }
+
+        http
             // Defense-in-depth security headers for the application.
             .headers(headers -> headers
                 .addHeaderWriter(new HeaderWriter() {

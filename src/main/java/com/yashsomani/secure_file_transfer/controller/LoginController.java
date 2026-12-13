@@ -36,11 +36,11 @@ import java.util.Map;
 @RequestMapping("/api/auth")
 public class LoginController {
 
-    private static final String PENDING_2FA_EMAIL = "PENDING_2FA_EMAIL";
-    private static final String PENDING_2FA_EXPIRES_AT = "PENDING_2FA_EXPIRES_AT";
-    private static final String PENDING_2FA_ATTEMPTS = "PENDING_2FA_ATTEMPTS";
+    public static final String PENDING_2FA_EMAIL = "PENDING_2FA_EMAIL";
+    public static final String PENDING_2FA_EXPIRES_AT = "PENDING_2FA_EXPIRES_AT";
+    public static final String PENDING_2FA_ATTEMPTS = "PENDING_2FA_ATTEMPTS";
     private static final int MAX_2FA_ATTEMPTS = 5;
-    private static final long CHALLENGE_TTL_SECONDS = 300;
+    public static final long CHALLENGE_TTL_SECONDS = 300;
 
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;

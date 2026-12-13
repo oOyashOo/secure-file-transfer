@@ -45,6 +45,12 @@ public class User {
     @Column(length = 512)
     private String pendingTwoFactorSecret;
 
+    @Column(length = 32)
+    private String authProvider = "LOCAL";
+
+    @Column(length = 128, unique = true)
+    private String googleSub;
+
     public User() {
     }
 
@@ -139,6 +145,22 @@ public class User {
 
     public void setPendingTwoFactorSecret(String pendingTwoFactorSecret) {
         this.pendingTwoFactorSecret = pendingTwoFactorSecret;
+    }
+
+    public String getAuthProvider() {
+        return authProvider;
+    }
+
+    public void setAuthProvider(String authProvider) {
+        this.authProvider = authProvider;
+    }
+
+    public String getGoogleSub() {
+        return googleSub;
+    }
+
+    public void setGoogleSub(String googleSub) {
+        this.googleSub = googleSub;
     }
 }
 
