@@ -3,42 +3,82 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#080d0a">
-    <title>SecureVault | Shared File</title>
+    <meta name="theme-color" content="#0A0C10">
+    <title>SecureVault | Encrypted File Download</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/theme.css">
     <link rel="stylesheet" href="/style.css">
+    <script src="/ui.js" defer></script>
 </head>
-<body class="centered-page">
-<a href="#mainShare" class="skip-link">Skip to shared file</a>
+<body>
+<a href="#mainShare" class="skip-link">Skip to download card</a>
 
-<main id="mainShare" class="public-share-card">
-    <a href="/index.html" class="brand" style="margin-bottom:18px;" aria-label="SecureVault Home">
-        <span class="brand-mark" aria-hidden="true">S</span>
-        <span>Secure<span class="brand-accent">Vault</span>.</span>
-    </a>
+<header class="site-nav">
+    <div class="site-nav-inner">
+        <a href="/index.html" class="brand" aria-label="SecureVault Home">
+            <span class="brand-mark" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            </span>
+            <span>Secure<span class="brand-accent">Vault</span></span>
+        </a>
+        <div class="nav-cta-row" style="display:flex;">
+            <a class="button button-secondary button-sm" href="/login.html">Send a File</a>
+        </div>
+    </div>
+</header>
 
-    <h1 id="fileTitle">Loading shared file...</h1>
-    <p class="section-description" id="fileMeta" aria-live="polite" style="margin-bottom:18px;">Verifying share link permissions...</p>
+<main id="mainShare" class="centered-page ambient-stage">
+    <div class="ambient-orb orb-violet" aria-hidden="true"></div>
+    <div class="ambient-orb orb-amber" aria-hidden="true"></div>
 
-    <div id="controls" hidden>
-        <div class="auth-group" id="passwordRow" hidden>
-            <label class="sv-label" for="sharePassword">Link Password</label>
-            <div class="password-field">
-                <input type="password" id="sharePassword" class="sv-input" placeholder="Enter share link password" autocomplete="current-password">
-                <button type="button" class="pw-toggle" id="toggleSharePwBtn" aria-label="Show password" aria-pressed="false">Show</button>
+    <article class="download-glass glass-card" style="position:relative;z-index:1;">
+        <div class="download-hero-row">
+            <div id="fileHaloIcon" class="download-file-halo" aria-hidden="true">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            </div>
+            <div style="flex:1;min-width:0;">
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                    <span class="badge-pill">AES-256-GCM Verified</span>
+                    <span id="permBadge" class="badge-pill violet" hidden>DOWNLOAD</span>
+                </div>
+                <h1 id="fileTitle">Verifying share token...</h1>
+                <p id="fileMeta" class="section-description" aria-live="polite" style="margin:6px 0 0;">Checking cryptographic link permissions and expiration status...</p>
             </div>
         </div>
 
-        <div class="cta-row">
-            <button type="button" class="button button-secondary" id="previewBtn">Preview File</button>
-            <button type="button" class="button button-primary" id="downloadBtn">Download File &#8599;</button>
+        <div id="expiryRow" style="margin-top:16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;" hidden>
+            <div id="expiryRingChip" class="countdown-chip"></div>
+            <span id="limitInfoBadge" class="badge-pill accent mono" hidden></span>
         </div>
-    </div>
 
-    <div id="errorBox" class="auth-message error" style="text-align:left;" role="alert" hidden></div>
-    <div id="previewBox" class="public-preview-box" hidden></div>
+        <div id="controls" style="margin-top:20px;" hidden>
+            <div class="auth-group" id="passwordRow" hidden>
+                <label class="sv-label" for="sharePassword">Link Password Required</label>
+                <div class="password-field" id="passwordFieldBox">
+                    <input type="password" id="sharePassword" class="sv-input" placeholder="Enter decryption share password" autocomplete="current-password">
+                    <button type="button" class="pw-toggle" id="toggleSharePwBtn" aria-label="Show password" aria-pressed="false">Show</button>
+                </div>
+            </div>
+
+            <div class="cta-row">
+                <button type="button" class="button button-primary button-lg" id="downloadBtn" style="flex:1 1 200px;">
+                    <span>Download File</span>
+                </button>
+                <button type="button" class="button button-secondary button-lg" id="previewBtn">
+                    <span>Preview Inline</span>
+                </button>
+            </div>
+
+            <div id="dlProgressWrap" class="progress-track" style="margin-top:14px;" hidden>
+                <div id="dlProgressFill" class="progress-fill"></div>
+            </div>
+        </div>
+
+        <div id="errorBox" class="auth-message error" style="text-align:left;margin-top:14px;" role="alert" hidden></div>
+        <div id="previewBox" class="public-preview-box" hidden></div>
+    </article>
 </main>
 
 <script>
@@ -46,16 +86,25 @@ const params = new URLSearchParams(window.location.search);
 const token = params.get("token") || "";
 const titleEl = document.getElementById("fileTitle");
 const metaEl = document.getElementById("fileMeta");
+const permBadge = document.getElementById("permBadge");
+const expiryRow = document.getElementById("expiryRow");
+const expiryRingChip = document.getElementById("expiryRingChip");
+const limitInfoBadge = document.getElementById("limitInfoBadge");
 const controlsEl = document.getElementById("controls");
 const passwordRow = document.getElementById("passwordRow");
+const passwordFieldBox = document.getElementById("passwordFieldBox");
 const passwordInput = document.getElementById("sharePassword");
 const toggleSharePwBtn = document.getElementById("toggleSharePwBtn");
 const previewBtn = document.getElementById("previewBtn");
 const downloadBtn = document.getElementById("downloadBtn");
+const dlProgressWrap = document.getElementById("dlProgressWrap");
+const dlProgressFill = document.getElementById("dlProgressFill");
 const errorBox = document.getElementById("errorBox");
 const previewBox = document.getElementById("previewBox");
+
 let linkMeta = null;
 let activePreviewBlobUrl = null;
+let countdownTimer = null;
 
 function formatBytes(b) {
     const n = Number(b || 0);
@@ -65,9 +114,15 @@ function formatBytes(b) {
     return (i === 0 ? n : (n / Math.pow(1024, i)).toFixed(2)) + " " + u[i];
 }
 
-function showError(msg) {
+function showError(msg, shakePw = false) {
     errorBox.textContent = msg;
     errorBox.hidden = false;
+    if (shakePw && !passwordRow.hidden) {
+        passwordFieldBox.classList.remove("shake");
+        void passwordFieldBox.offsetWidth;
+        passwordFieldBox.classList.add("shake");
+        passwordInput.focus();
+    }
 }
 
 toggleSharePwBtn.addEventListener("click", () => {
@@ -77,29 +132,49 @@ toggleSharePwBtn.addEventListener("click", () => {
     toggleSharePwBtn.setAttribute("aria-pressed", String(show));
 });
 
+function renderCountdown(data) {
+    if (!window.SVUI) return;
+    const c = window.SVUI.formatCountdownRing(data.expiresAt, data.createdAt);
+    expiryRingChip.innerHTML = `${window.SVUI.buildCountdownRingSvg(c.pct, c.expired)}<span>${c.label}</span>`;
+    expiryRow.hidden = false;
+}
+
 async function init() {
     if (!token) {
         titleEl.textContent = "Invalid Share Link";
-        metaEl.textContent = "No share token was provided.";
+        metaEl.textContent = "No share token was provided in the URL.";
         return;
     }
     try {
         const res = await fetch(`/api/share-links/public/${encodeURIComponent(token)}`);
         const data = await res.json();
         if (!res.ok) {
-            throw new Error(data.reason || data.message || data.detail || "Share link unavailable.");
+            throw new Error(data.reason || data.message || data.detail || "This share link is unavailable or has expired.");
         }
         linkMeta = data;
         titleEl.textContent = data.fileName;
-        const limitText = data.maxDownloads ? ` \u00B7 Downloads: ${data.downloadCount}/${data.maxDownloads}` : "";
-        const expText = data.expiresAt ? ` \u00B7 Expires: ${new Date(data.expiresAt).toLocaleString()}` : "";
-        metaEl.textContent = `Shared by ${data.sharedBy} \u00B7 ${formatBytes(data.fileSize)} \u00B7 ${data.permission}${limitText}${expText}`;
+        if (window.SVUI) {
+            document.getElementById("fileHaloIcon").innerHTML = window.SVUI.fileTypeIcon("", data.fileName);
+        }
+        permBadge.textContent = data.permission || "DOWNLOAD";
+        permBadge.hidden = false;
+
+        metaEl.textContent = `Shared by ${data.sharedBy} \u00B7 ${formatBytes(data.fileSize)}`;
+        if (data.maxDownloads) {
+            limitInfoBadge.textContent = `Downloads: ${data.downloadCount}/${data.maxDownloads}`;
+            limitInfoBadge.hidden = false;
+        }
+        renderCountdown(data);
+        if (data.expiresAt && !countdownTimer) {
+            countdownTimer = setInterval(() => renderCountdown(linkMeta), 1000);
+        }
         passwordRow.hidden = !data.passwordProtected;
         downloadBtn.hidden = data.permission === "VIEW_ONLY";
         controlsEl.hidden = false;
     } catch (err) {
-        titleEl.textContent = "Share Unavailable";
+        titleEl.textContent = "Share Link Unavailable";
         metaEl.textContent = err.message;
+        controlsEl.hidden = true;
     }
 }
 
@@ -107,22 +182,17 @@ previewBtn.addEventListener("click", async () => {
     errorBox.hidden = true;
     previewBox.hidden = true;
     previewBox.replaceChildren();
-    if (activePreviewBlobUrl) {
-        URL.revokeObjectURL(activePreviewBlobUrl);
-        activePreviewBlobUrl = null;
-    }
+    if (activePreviewBlobUrl) { URL.revokeObjectURL(activePreviewBlobUrl); activePreviewBlobUrl = null; }
     previewBtn.disabled = true;
-    previewBtn.textContent = "Loading preview...";
+    previewBtn.classList.add("is-loading");
     try {
         const headers = {};
-        if (linkMeta && linkMeta.passwordProtected) {
-            headers["X-Share-Password"] = passwordInput.value;
-        }
+        if (linkMeta && linkMeta.passwordProtected) headers["X-Share-Password"] = passwordInput.value;
         const res = await fetch(`/api/share-links/public/${encodeURIComponent(token)}/preview`, { headers });
         if (!res.ok) {
             if (res.status === 415) throw new Error("Inline preview supports PDF, images, and text files.");
-            if (res.status === 403) throw new Error("Incorrect password.");
-            if (res.status === 410) throw new Error("This share link has expired or reached its limit.");
+            if (res.status === 403) { showError("Incorrect link password.", true); return; }
+            if (res.status === 410) throw new Error("This share link has expired or reached its download limit.");
             throw new Error("Unable to preview file.");
         }
         const ct = (res.headers.get("Content-Type") || "").toLowerCase();
@@ -147,33 +217,36 @@ previewBtn.addEventListener("click", async () => {
             }
         }
     } catch (err) {
-        showError(err.message);
+        showError(err.message, false);
     } finally {
         previewBtn.disabled = false;
-        previewBtn.textContent = "Preview File";
+        previewBtn.classList.remove("is-loading");
     }
 });
 
 downloadBtn.addEventListener("click", async () => {
     errorBox.hidden = true;
     downloadBtn.disabled = true;
-    downloadBtn.textContent = "Downloading...";
+    downloadBtn.classList.add("is-loading");
+    dlProgressWrap.hidden = false;
+    dlProgressFill.style.width = "35%";
     try {
         const body = new URLSearchParams();
-        if (linkMeta && linkMeta.passwordProtected) {
-            body.append("password", passwordInput.value);
-        }
+        if (linkMeta && linkMeta.passwordProtected) body.append("password", passwordInput.value);
         const res = await fetch(`/api/share-links/public/${encodeURIComponent(token)}/download`, {
             method: "POST",
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
             body
         });
         if (!res.ok) {
-            if (res.status === 403) throw new Error("Incorrect password or download disabled.");
-            if (res.status === 410) throw new Error("This share link has expired or reached its limit.");
+            dlProgressWrap.hidden = true;
+            if (res.status === 403) { showError("Incorrect link password or downloads disabled.", true); return; }
+            if (res.status === 410) throw new Error("This share link has expired or reached its download limit.");
             throw new Error("Download failed.");
         }
+        dlProgressFill.style.width = "85%";
         const blob = await res.blob();
+        dlProgressFill.style.width = "100%";
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
@@ -181,17 +254,18 @@ downloadBtn.addEventListener("click", async () => {
         document.body.appendChild(a);
         a.click();
         a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setTimeout(() => { URL.revokeObjectURL(url); dlProgressWrap.hidden = true; }, 1000);
         await init();
     } catch (err) {
-        showError(err.message);
+        dlProgressWrap.hidden = true;
+        showError(err.message, false);
     } finally {
         downloadBtn.disabled = false;
-        downloadBtn.textContent = "Download File \u2197";
+        downloadBtn.classList.remove("is-loading");
     }
 });
 
-init();
+window.addEventListener("DOMContentLoaded", init);
 </script>
 </body>
 </html>

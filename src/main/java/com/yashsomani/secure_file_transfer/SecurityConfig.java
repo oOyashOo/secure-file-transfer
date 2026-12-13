@@ -74,6 +74,8 @@ public class SecurityConfig {
                     "/friends.html",
                     "/share-link.html",
                     "/style.css",
+                    "/theme.css",
+                    "/ui.js",
                     "/api/hello",
                     "/api/auth/register",
                     "/api/auth/login",

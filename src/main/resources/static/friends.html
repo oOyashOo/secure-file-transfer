@@ -3,12 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#080d0a">
+    <meta name="theme-color" content="#0A0C10">
     <title>SecureVault - Friends &amp; Trusted Collaborators</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/theme.css">
     <link rel="stylesheet" href="/style.css">
+    <script src="/ui.js" defer></script>
 </head>
 <body>
 <a href="#mainFriends" class="skip-link">Skip to main content</a>
@@ -18,30 +20,32 @@
 
     <aside id="appSidebar" class="sidebar" aria-label="Workspace Navigation">
         <a href="/upload.html#dashboard" class="brand">
-            <span class="brand-mark" aria-hidden="true">S</span>
+            <span class="brand-mark" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            </span>
             <span>Secure<span class="brand-accent">Vault</span></span>
         </a>
 
-        <p class="sidebar-label">WORKSPACE</p>
+        <p class="sidebar-label">TRANSFER &amp; STORAGE</p>
         <nav class="side-nav" aria-label="Primary Workspace">
-            <a href="/upload.html#dashboard" class="nav-link"><span class="nav-icon" aria-hidden="true">&#8862;</span><span>Dashboard</span></a>
-            <a href="/upload.html#my-files" class="nav-link"><span class="nav-icon" aria-hidden="true">&#9707;</span><span>My Files</span></a>
-            <a href="/upload.html#shared-with-me" class="nav-link"><span class="nav-icon" aria-hidden="true">&#8601;</span><span>Shared With Me</span></a>
-            <a href="/upload.html#shared-by-me" class="nav-link"><span class="nav-icon" aria-hidden="true">&#8599;</span><span>Shared By Me</span></a>
-            <a href="/friends.html" class="nav-link active" aria-current="page"><span class="nav-icon" aria-hidden="true">&#128101;</span><span>Friends</span></a>
-            <a href="/upload.html#upload" class="nav-link"><span class="nav-icon" aria-hidden="true">&#8679;</span><span>Upload Files</span></a>
+            <a href="/upload.html#dashboard" class="nav-link"><span class="sv-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span>Dashboard</span></a>
+            <a href="/upload.html#upload" class="nav-link"><span class="sv-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span><span>Send &amp; Upload</span></a>
+            <a href="/upload.html#my-files" class="nav-link"><span class="sv-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span><span>My Vault</span></a>
+            <a href="/upload.html#shared-with-me" class="nav-link"><span class="sv-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span><span>Shared With Me</span></a>
+            <a href="/upload.html#shared-by-me" class="nav-link"><span class="sv-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></span><span>Shared Links &amp; Grants</span></a>
+            <a href="/friends.html" class="nav-link active" aria-current="page"><span class="sv-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>Friends</span></a>
         </nav>
 
-        <p class="sidebar-label security-label">INTELLIGENCE &amp; SECURITY</p>
+        <p class="sidebar-label">TELEMETRY &amp; SECURITY</p>
         <nav class="side-nav" aria-label="Security &amp; Analytics">
-            <a href="/upload.html#analytics" class="nav-link"><span class="nav-icon" aria-hidden="true">&#9636;</span><span>Storage Analytics</span></a>
-            <a href="/upload.html#security" class="nav-link"><span class="nav-icon" aria-hidden="true">&#9672;</span><span>Security Center</span></a>
+            <a href="/upload.html#analytics" class="nav-link"><span class="sv-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span><span>Storage Analytics</span></a>
+            <a href="/upload.html#security" class="nav-link"><span class="sv-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span><span>Security Center</span></a>
             <a href="/upload.html#notifications" class="nav-link">
-                <span class="nav-icon" aria-hidden="true">&#128276;</span>
+                <span class="sv-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>
                 <span>Notifications</span>
                 <span id="sidebarNotifBadge" class="nav-badge" hidden>0</span>
             </a>
-            <a href="/upload.html#settings" class="nav-link"><span class="nav-icon" aria-hidden="true">&#9881;</span><span>Settings</span></a>
+            <a href="/upload.html#settings" class="nav-link"><span class="sv-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span><span>Settings</span></a>
         </nav>
 
         <div class="sidebar-bottom">
@@ -51,7 +55,6 @@
             </div>
 
             <button type="button" class="logout-button" id="logoutBtn">
-                <span aria-hidden="true">&#8618;</span>
                 <span>Sign Out</span>
             </button>
 
@@ -69,14 +72,16 @@
                         <span>TRUSTED NETWORK</span>
                     </div>
                     <h1>Friends &amp; Collaborators</h1>
-                    <p>Connect with trusted users for encrypted sharing. Friendship never grants automatic file access.</p>
+                    <p>Connect with trusted collaborators. Friendship never grants automatic access to your vault.</p>
                 </div>
             </div>
 
             <div class="topbar-actions">
+                <a class="button button-primary button-sm" href="/upload.html#upload">Send a File</a>
+
                 <div class="notification-wrapper">
                     <button id="notificationBtn" class="notification-bell" type="button" title="Notifications" aria-label="Notifications" aria-expanded="false" aria-controls="notificationPanel">
-                        <span aria-hidden="true">&#128276;</span>
+                        <span class="sv-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>
                         <span id="notificationCount" class="notification-count" hidden>0</span>
                     </button>
 
@@ -101,8 +106,7 @@
             </div>
         </header>
 
-        <!-- Search & Direct Add -->
-        <section class="content-card" style="margin-bottom:15px;">
+        <section class="glass-card" style="margin-bottom:16px;">
             <div class="panel-kicker">FIND USERS</div>
             <h2 style="margin:6px 0 12px;font-size:18px;">Search Collaborators</h2>
             <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
@@ -112,28 +116,27 @@
             <div id="searchResultsList" class="timeline-list" style="margin-top:12px;" aria-live="polite"></div>
         </section>
 
-        <!-- Requests Grid -->
-        <div class="two-col-grid" style="margin-top:0;margin-bottom:15px;">
-            <section class="content-card">
+        <div class="two-col-grid" style="margin-top:0;margin-bottom:16px;">
+            <section class="glass-card">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
                     <div>
                         <div class="panel-kicker">INCOMING</div>
                         <h2 style="margin:4px 0 0;font-size:18px;">Received Requests</h2>
                     </div>
-                    <span id="receivedCountBadge" class="badge-pill">0</span>
+                    <span id="receivedCountBadge" class="badge-pill violet">0</span>
                 </div>
                 <div id="receivedRequestsList" class="timeline-list">
                     <div class="skeleton-line"></div>
                 </div>
             </section>
 
-            <section class="content-card">
+            <section class="glass-card">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
                     <div>
                         <div class="panel-kicker">OUTBOUND</div>
                         <h2 style="margin:4px 0 0;font-size:18px;">Sent Requests</h2>
                     </div>
-                    <span id="sentCountBadge" class="badge-pill warn">0</span>
+                    <span id="sentCountBadge" class="badge-pill accent">0</span>
                 </div>
                 <div id="sentRequestsList" class="timeline-list">
                     <div class="skeleton-line"></div>
@@ -141,8 +144,7 @@
             </section>
         </div>
 
-        <!-- Accepted Friends List -->
-        <section class="content-card">
+        <section class="glass-card">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
                 <div>
                     <div class="panel-kicker">ACCEPTED CONNECTIONS</div>
@@ -157,13 +159,12 @@
         </section>
 
         <footer class="workspace-footer">
-            <span>SecureVault Enterprise File Management Platform</span>
-            <span>Explicit Per-File Share Grants &bull; AES-256-GCM</span>
+            <span>SecureVault Encrypted Transfer Workspace</span>
+            <span class="mono">Explicit Per-File Grants &middot; AES-256-GCM</span>
         </footer>
     </main>
 </div>
 
-<!-- Custom Confirm Dialog -->
 <div id="svModalBackdrop" class="sv-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="svModalTitle" hidden>
     <div class="sv-modal sv-modal-sm">
         <div class="sv-modal-header">
@@ -270,7 +271,7 @@ function showConfirmModal(title, message, confirmLabel = "Confirm", danger = fal
         const body = document.getElementById("svModalBody");
         body.replaceChildren();
         const p = document.createElement("p");
-        p.style.cssText = "margin:0;color:var(--muted);line-height:1.6;";
+        p.style.cssText = "margin:0;color:var(--text-secondary);line-height:1.6;";
         p.textContent = message;
         body.appendChild(p);
 
@@ -324,7 +325,7 @@ async function searchUsers() {
     const query = document.getElementById("userSearchInput").value.trim();
     const out = document.getElementById("searchResultsList");
     if (query.length < 2) {
-        out.innerHTML = `<p style="margin:0;color:var(--muted);font-size:12px;">Type at least 2 characters to search users.</p>`;
+        out.innerHTML = `<p style="margin:0;color:var(--text-muted);font-size:12px;">Type at least 2 characters to search users.</p>`;
         return;
     }
     try {
@@ -333,11 +334,11 @@ async function searchUsers() {
             <div class="timeline-item">
                 <div>
                     <div style="font-weight:700;font-size:12px;">${escapeHtml(u.username)}</div>
-                    <div style="color:var(--muted);font-size:11px;">${escapeHtml(u.email)}</div>
+                    <div class="mono" style="color:var(--text-muted);font-size:11px;">${escapeHtml(u.email)}</div>
                 </div>
                 <button type="button" class="button button-primary button-sm" data-send-email="${escapeHtml(u.email)}">Send Request</button>
             </div>
-        `).join("") : `<p style="margin:0;color:var(--muted);font-size:12px;">No matching users found.</p>`;
+        `).join("") : `<p style="margin:0;color:var(--text-muted);font-size:12px;">No matching users found.</p>`;
     } catch (err) {
         showToast(err.message, "error");
     }
@@ -369,38 +370,38 @@ async function loadAllFriendData(page = 0) {
             <div class="timeline-item">
                 <div>
                     <div style="font-weight:700;font-size:12px;">${escapeHtml(r.sender.username)}</div>
-                    <div style="color:var(--muted);font-size:11px;">${escapeHtml(r.sender.email)}</div>
+                    <div class="mono" style="color:var(--text-muted);font-size:11px;">${escapeHtml(r.sender.email)}</div>
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
                     <button type="button" class="button button-primary button-sm" data-respond-id="${r.id}" data-respond-action="accept">Accept</button>
                     <button type="button" class="button button-danger button-sm" data-respond-id="${r.id}" data-respond-action="reject">Reject</button>
                 </div>
             </div>
-        `).join("") : `<p style="margin:0;color:var(--muted);font-size:12px;">No incoming friend requests.</p>`;
+        `).join("") : `<p style="margin:0;color:var(--text-muted);font-size:12px;">No incoming friend requests.</p>`;
 
         document.getElementById("sentRequestsList").innerHTML = sent.length ? sent.map((r) => `
             <div class="timeline-item">
                 <div>
                     <div style="font-weight:700;font-size:12px;">${escapeHtml(r.recipient.username)}</div>
-                    <div style="color:var(--muted);font-size:11px;">${escapeHtml(r.recipient.email)}</div>
+                    <div class="mono" style="color:var(--text-muted);font-size:11px;">${escapeHtml(r.recipient.email)}</div>
                 </div>
                 <button type="button" class="button button-secondary button-sm" data-cancel-req="${r.id}">Cancel</button>
             </div>
-        `).join("") : `<p style="margin:0;color:var(--muted);font-size:12px;">No pending sent requests.</p>`;
+        `).join("") : `<p style="margin:0;color:var(--text-muted);font-size:12px;">No pending sent requests.</p>`;
 
         friendsCache = friendsPage.content || [];
         document.getElementById("friendsList").innerHTML = friendsCache.length ? friendsCache.map((f) => `
             <div class="timeline-item">
                 <div>
                     <div style="font-weight:700;font-size:13px;">${escapeHtml(f.username)}</div>
-                    <div style="color:var(--muted);font-size:11px;">${escapeHtml(f.email)}</div>
+                    <div class="mono" style="color:var(--text-muted);font-size:11px;">${escapeHtml(f.email)}</div>
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                    <a class="button button-primary button-sm" href="/upload.html#upload?shareWith=${encodeURIComponent(f.email)}">Share File</a>
+                    <a class="button button-primary button-sm" href="/upload.html#upload?shareWith=${encodeURIComponent(f.email)}">Send File</a>
                     <button type="button" class="button button-danger button-sm" data-remove-friend="${f.id}">Remove</button>
                 </div>
             </div>
-        `).join("") : `<p style="margin:0;color:var(--muted);font-size:12px;">No friends added yet. Search users above to connect.</p>`;
+        `).join("") : `<p style="margin:0;color:var(--text-muted);font-size:12px;">No friends added yet. Search users above to connect.</p>`;
 
         renderFriendsPagination(friendsPage);
     } catch (err) {
@@ -513,7 +514,6 @@ async function logoutUser() {
     window.location.href = "/login.html";
 }
 
-/* ===== Event Listeners & Delegation ===== */
 document.getElementById("mobileMenuBtn").addEventListener("click", toggleMobileSidebar);
 document.getElementById("sidebarOverlay").addEventListener("click", closeMobileSidebar);
 document.getElementById("logoutBtn").addEventListener("click", logoutUser);

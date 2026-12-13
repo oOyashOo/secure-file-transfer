@@ -1,8 +1,8 @@
 # SecureVault — Responsive & Interactive Verification Report
 
 **Test Date:** 2026-12-13  
-**Environment:** Headless Google Chrome (`--headless=new` via Chrome DevTools Protocol WebSocket) against live Spring Boot server + MySQL 8.0.46 (`localhost:8098`).  
-**Automated Test Script Execution:** `141` layout/overflow checks across `6` pages and all `9` workspace sub-views at `10` target viewport dimensions.
+**Environment:** Headless Google Chrome (`--headless=new` via Chrome DevTools Protocol WebSocket) against live Spring Boot server + MySQL (`localhost:8098`), plus offline full Maven test suite.  
+**Automated Test Script Execution:** `141` layout/overflow checks across `6` redesigned pages and all `9` workspace sub-views at `10` target viewport dimensions.
 
 ---
 
@@ -13,8 +13,8 @@ Every page and view below passed with **0 horizontal overflow failures** and **0
 | Page / View | Viewports Verified | Result |
 |---|---|---|
 | `/index.html` (Landing) | `320x720`, `360x800`, `375x812`, `390x844`, `430x932`, `768x1024`, `1024x768`, `1280x800`, `1440x900`, `1920x1080` | **10 / 10 PASS** |
-| `/login.html` (Sign In) | `320x720` through `1920x1080` | **10 / 10 PASS** |
-| `/register.html` (Create Account) | `320x720` through `1920x1080` | **10 / 10 PASS** |
+| `/login.html` (Split Auth Sign In) | `320x720` through `1920x1080` | **10 / 10 PASS** |
+| `/register.html` (Split Auth Register) | `320x720` through `1920x1080` | **10 / 10 PASS** |
 | `/share-link.html` (Unavailable + Active Share) | `320x720` through `1920x1080` (+ `375x812` active preview) | **11 / 11 PASS** |
 | `/upload.html#dashboard` | `320x720` through `1920x1080` | **10 / 10 PASS** |
 | `/upload.html#my-files` | `320x720` through `1920x1080` | **10 / 10 PASS** |
@@ -31,16 +31,19 @@ Every page and view below passed with **0 horizontal overflow failures** and **0
 
 ---
 
-## 2. Interactive & Console Telemetry Results
+## 2. Interactive Flows & Telemetry Verification
 
+- **JavaScript Syntax Validation (`node vm.Script`):** Passed for `ui.js` and all inline `<script>` blocks across `index.html`, `login.html`, `register.html`, `share-link.html`, `upload.html`, and `friends.html`.
 - **Console Errors:** `0` (`CONSOLE_ERRORS=[]`)
 - **Uncaught Runtime Exceptions:** `0` (`RUNTIME_EXCEPTIONS=[]`)
 - **HTTP 5xx Server Responses:** `0` (`HTTP_5XX=[]`)
-- **Registration & Password Policy Check (`/register.html`):** Password toggle switched `input.type` to `text`; all `5` live password rules marked `.met`; `POST /api/auth/register` returned `Registration successful!`.
-- **Authenticated Workspace & Encrypted Upload (`/upload.html`):** Sign-in redirected to `/upload.html`; encrypted upload of `responsive-check.txt` returned HTTP `200`.
-- **Mobile Drawer Check (`375x812`):** Clicking `#mobileMenuBtn` slid `#appSidebar` to `left=0, width=276` and locked background scroll (`body.drawer-open=true`); clicking `#sidebarOverlay` closed drawer and unlocked scroll (`body.drawer-open=false`).
-- **Notification Bell & Panel Positioning:**
-  - At `320x720`: Opened visible (`aria-expanded="true"`), fitted viewport (`left=12, right=308, top=72`), closed cleanly on second click.
-  - At `1280x800`: Opened visible (`aria-expanded="true"`), fitted cleanly (`left=730, right=1100, top=90`), closed cleanly on second click.
-- **File Preview Modal (`#filePreviewModal`):** Computed `position: fixed`, `zIndex: 3000`, `width: 940px`, `height: 704px`, decrypted & rendered inline text (`33` chars) without errors.
-- **Public Share Link Preview (`/share-link.html`):** Loaded token metadata for `responsive-check.txt` and rendered inline decrypted preview cleanly on `375x812`.
+- **Registration & Strength Meter Check (`/register.html`):** Password toggle switched `input.type` to `text`; all `5` live password rules marked `.met`; `POST /api/auth/register` returned `Registration successful!`.
+- **One-Click Encrypted Upload & Celebration Flow (`/upload.html`):** Enqueuing `design-spec.txt` (`queueItemsBefore=1`), selecting `24H` segmented expiry & `2` max downloads, and clicking `#submitShareBtn` (`Send Securely`) encrypted + uploaded the file automatically and opened `#svModalBackdrop` with celebration checkmark SVG (`hasSvgRing=true`), countdown chip (`23h 59m left`), QR SVG, and share URL.
+- **Mobile Drawer Check (`375x812`):** Clicking `#mobileMenuBtn` slid `#appSidebar` (`openLeft=0`, `openWidth=280`, `body.drawer-open=true`); overlay click closed drawer and unlocked body scroll.
+- **Notification Panel Positioning:**
+  - `320x720`: Visible (`aria-expanded="true"`, `left=27`, `right=293`, `top=89`), closed on second click.
+  - `1280x800`: Visible (`aria-expanded="true"`, `left=717`, `right=1097`, `top=116`), closed on second click.
+- **File Preview Modal (`#filePreviewModal`):** Computed `position: fixed`, `zIndex: 3000`, `width: 940px`, `height: 704px`.
+- **Public Download Portal (`/share-link.html`):** Rendered `design-spec.txt`, countdown ring (`23h 59m left`), and inline decrypted preview payload cleanly on `375x812`.
+- **Screenshots Visually Inspected:** Desktop (`1440x900`) Landing, Split Login, Split Register, Dashboard, Send & Upload Queue, Encrypted Share Celebration Modal, Download Portal, Friends Page, plus `768x1024` Tablet Upload and `360x800` Mobile Upload.
+- **Backend Regression Suite (`.\mvnw.cmd test -o "-Daether.syncContext.named.factory=noop"`):** `Tests run: 41, Failures: 0, Errors: 0, Skipped: 0`.
