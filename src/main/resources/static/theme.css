@@ -2,46 +2,108 @@
    SecureVault Centralized Design Tokens (theme.css)
    --------------------------------------------------------------------------
    Change colors, typography, radii, shadows, or animation timings right here
-   to restyle every screen consistently across SecureVault.
+   to restyle every screen consistently across Dark and Light themes.
    ========================================================================== */
 
-:root {
+:root,
+[data-theme="dark"] {
   color-scheme: dark;
 
-  /* Surfaces & Canvas */
-  --bg-base: #0A0C10;
-  --bg-surface: #11141B;
-  --bg-elevated: #181C26;
-  --bg-glass: rgba(17, 20, 27, 0.72);
-  --bg-glass-strong: rgba(24, 28, 38, 0.88);
-  --bg-input: rgba(10, 12, 16, 0.78);
+  /* Core Canvas & Surfaces */
+  --bg-base: #0A0B12;
+  --bg-surface: #11131C;
+  --bg-elevated: #181B27;
+  --bg-glass: rgba(17, 19, 28, 0.74);
+  --bg-glass-strong: rgba(24, 27, 39, 0.90);
+  --bg-sidebar: rgba(11, 14, 20, 0.92);
+  --bg-topbar: rgba(17, 19, 28, 0.80);
+  --bg-input: rgba(10, 11, 18, 0.78);
+  --bg-input-focus: rgba(17, 19, 28, 0.96);
+  --bg-subtle: rgba(255, 255, 255, 0.03);
+  --bg-subtle-hover: rgba(255, 255, 255, 0.06);
+  --bg-subtle-strong: rgba(255, 255, 255, 0.12);
+  --bg-scrim: rgba(4, 6, 10, 0.78);
+  --bg-preview-stage: rgba(10, 11, 18, 0.65);
+  --bg-dropzone: radial-gradient(circle at 50% 0%, rgba(124, 92, 255, 0.09), rgba(10, 11, 18, 0.56) 70%);
+  --bg-dropzone-hover: radial-gradient(circle at 50% 0%, rgba(124, 92, 255, 0.16), rgba(10, 11, 18, 0.66) 70%);
+  --bg-dropzone-active: radial-gradient(circle at 50% 30%, rgba(124, 92, 255, 0.24), rgba(17, 19, 28, 0.90));
+  --bg-brand-pane: radial-gradient(circle at 22% 18%, rgba(124, 92, 255, 0.28), transparent 48%), radial-gradient(circle at 82% 85%, rgba(245, 217, 168, 0.14), transparent 45%), rgba(11, 14, 20, 0.94);
 
   /* Borders & Hairlines */
   --border: rgba(255, 255, 255, 0.08);
+  --border-subtle: rgba(255, 255, 255, 0.05);
   --border-strong: rgba(255, 255, 255, 0.16);
   --border-focus: rgba(124, 92, 255, 0.65);
 
   /* Brand & Semantic Accents */
   --primary: #7C5CFF;
-  --primary-end: #4F8CFF;
-  --primary-gradient: linear-gradient(135deg, #7C5CFF 0%, #4F8CFF 100%);
-  --primary-glow: rgba(124, 92, 255, 0.36);
-  --accent: #FFD9A0;
-  --accent-soft: rgba(255, 217, 160, 0.14);
+  --primary-2: #5B8CFF;
+  --primary-end: var(--primary-2);
+  --primary-gradient: linear-gradient(135deg, var(--primary) 0%, var(--primary-2) 100%);
+  --primary-soft: rgba(124, 92, 255, 0.14);
+  --primary-soft-strong: rgba(124, 92, 255, 0.24);
+  --primary-border: rgba(124, 92, 255, 0.38);
+  --primary-glow: rgba(124, 92, 255, 0.45);
+  --on-primary: #FFFFFF;
+
+  --accent-cream: #F5D9A8;
+  --accent: var(--accent-cream);
+  --accent-soft: rgba(245, 217, 168, 0.14);
+  --accent-gradient: linear-gradient(135deg, #F5D9A8 0%, #F7B96C 100%);
+  --on-accent: #14110B;
+  --accent-glow: rgba(245, 217, 168, 0.36);
 
   --success: #2DD4A0;
-  --success-soft: rgba(45, 212, 160, 0.14);
-  --warning: #FFB020;
-  --warning-soft: rgba(255, 176, 32, 0.14);
+  --info: #6FA8FF;
+  --warning: #E8C48A;
   --danger: #FF5C7A;
-  --danger-soft: rgba(255, 92, 122, 0.14);
-  --info: #4F8CFF;
-  --info-soft: rgba(79, 140, 255, 0.14);
 
-  /* Typography Colors (WCAG AA compliant on #0A0C10 / #11141B) */
+  /* Badge & Semantic Tints */
+  --badge-green-bg: rgba(45, 212, 160, 0.12);
+  --badge-green-border: rgba(45, 212, 160, 0.30);
+  --badge-green-text: #2DD4A0;
+
+  --badge-violet-bg: rgba(124, 92, 255, 0.14);
+  --badge-violet-border: rgba(124, 92, 255, 0.40);
+  --badge-violet-text: #B5A6FF;
+
+  --badge-amber-bg: rgba(232, 196, 138, 0.12);
+  --badge-amber-border: rgba(232, 196, 138, 0.38);
+  --badge-amber-text: #E8C48A;
+
+  --badge-blue-bg: rgba(91, 140, 255, 0.12);
+  --badge-blue-border: rgba(91, 140, 255, 0.34);
+  --badge-blue-text: #8DB0FF;
+
+  --badge-red-bg: rgba(255, 92, 122, 0.14);
+  --badge-red-border: rgba(255, 92, 122, 0.35);
+  --badge-red-text: #FF8AA0;
+
+  /* Back-compat aliases used across styles */
+  --success-soft: var(--badge-green-bg);
+  --warning-soft: var(--badge-amber-bg);
+  --danger-soft: var(--badge-red-bg);
+  --info-soft: var(--badge-blue-bg);
+
+  /* Typography */
   --text-primary: #F5F6FA;
   --text-secondary: #A0A7B8;
-  --text-muted: #7B8294;
+  --text-muted: #6B7280;
+  --text-caption: #8E95A8;
+
+  /* Hero & Ambient Tokens */
+  --headline-gradient: linear-gradient(90deg, #F5D9A8 0%, #A58BFF 50%, #5B8CFF 100%);
+  --glow-orb-1: rgba(124, 92, 255, 0.25);
+  --glow-orb-2: rgba(91, 140, 255, 0.15);
+  --glow-orb-3: rgba(245, 217, 168, 0.08);
+  --grid-dot: rgba(255, 255, 255, 0.06);
+  --spotlight-color: rgba(124, 92, 255, 0.11);
+  --shimmer-color: rgba(255, 255, 255, 0.26);
+  --skeleton-base: rgba(255, 255, 255, 0.04);
+  --skeleton-shine: rgba(255, 255, 255, 0.12);
+  --noise-opacity: 0.025;
+  --qr-surface: #FFFFFF;
+  --document-surface: #FFFFFF;
 
   /* Font Families */
   --font-display: "Space Grotesk", "Sora", system-ui, -apple-system, sans-serif;
@@ -71,10 +133,131 @@
   /* Elevation & Motion */
   --shadow-card: 0 20px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   --shadow-elevated: 0 28px 80px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --shadow-primary: 0 12px 32px -4px rgba(124, 92, 255, 0.45);
+  --shadow-topbar: 0 12px 32px rgba(0, 0, 0, 0.28);
+  --shadow-drawer: 24px 0 60px rgba(0, 0, 0, 0.60);
+  --shadow-primary: 0 12px 32px -4px var(--primary-glow);
+  --shadow-primary-hover: 0 16px 38px -4px rgba(124, 92, 255, 0.62);
+  --shadow-vault: 0 28px 70px rgba(124, 92, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  --shadow-focus: 0 0 0 4px rgba(124, 92, 255, 0.22);
+  --vault-card-bg: linear-gradient(145deg, rgba(124, 92, 255, 0.22), rgba(17, 19, 28, 0.92));
+  --nav-active-bg: linear-gradient(90deg, rgba(124, 92, 255, 0.22), rgba(91, 140, 255, 0.08));
+  --hero-panel-bg: radial-gradient(ellipse at 85% 40%, rgba(124, 92, 255, 0.24), transparent 46%), radial-gradient(ellipse at 20% 90%, rgba(245, 217, 168, 0.10), transparent 40%), var(--bg-glass);
+
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --dur-fast: 160ms;
   --dur-med: 260ms;
   --dur-slow: 380ms;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Core Canvas & Surfaces */
+  --bg-base: #F6F5FB;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #EFEDF8;
+  --bg-glass: rgba(255, 255, 255, 0.86);
+  --bg-glass-strong: rgba(255, 255, 255, 0.96);
+  --bg-sidebar: rgba(255, 255, 255, 0.94);
+  --bg-topbar: rgba(255, 255, 255, 0.88);
+  --bg-input: #FFFFFF;
+  --bg-input-focus: #FFFFFF;
+  --bg-subtle: rgba(20, 16, 50, 0.035);
+  --bg-subtle-hover: rgba(20, 16, 50, 0.065);
+  --bg-subtle-strong: rgba(20, 16, 50, 0.14);
+  --bg-scrim: rgba(20, 18, 31, 0.36);
+  --bg-preview-stage: #F3F1FA;
+  --bg-dropzone: radial-gradient(circle at 50% 0%, rgba(109, 74, 255, 0.06), rgba(239, 237, 248, 0.65) 70%);
+  --bg-dropzone-hover: radial-gradient(circle at 50% 0%, rgba(109, 74, 255, 0.11), rgba(239, 237, 248, 0.9) 70%);
+  --bg-dropzone-active: radial-gradient(circle at 50% 30%, rgba(109, 74, 255, 0.16), rgba(255, 255, 255, 0.98));
+  --bg-brand-pane: radial-gradient(circle at 22% 18%, rgba(109, 74, 255, 0.14), transparent 52%), radial-gradient(circle at 82% 85%, rgba(201, 138, 61, 0.10), transparent 48%), #ECE9F8;
+
+  /* Borders & Hairlines */
+  --border: rgba(20, 16, 50, 0.08);
+  --border-subtle: rgba(20, 16, 50, 0.06);
+  --border-strong: rgba(20, 16, 50, 0.16);
+  --border-focus: rgba(109, 74, 255, 0.65);
+
+  /* Brand & Semantic Accents */
+  --primary: #6D4AFF;
+  --primary-2: #4F6BFF;
+  --primary-end: var(--primary-2);
+  --primary-gradient: linear-gradient(135deg, var(--primary) 0%, var(--primary-2) 100%);
+  --primary-soft: rgba(109, 74, 255, 0.10);
+  --primary-soft-strong: rgba(109, 74, 255, 0.16);
+  --primary-border: rgba(109, 74, 255, 0.30);
+  --primary-glow: rgba(109, 74, 255, 0.25);
+  --on-primary: #FFFFFF;
+
+  --accent-cream: #A8650A;
+  --accent: var(--accent-cream);
+  --accent-soft: rgba(168, 101, 10, 0.10);
+  --accent-gradient: linear-gradient(135deg, #D9922B 0%, #B76E0B 100%);
+  --on-accent: #FFFFFF;
+  --accent-glow: rgba(168, 101, 10, 0.22);
+
+  --success: #0B8A68;
+  --info: #2F5FD0;
+  --warning: #A8650A;
+  --danger: #D6264B;
+
+  /* Badge & Semantic Tints (WCAG AA >= 4.5:1) */
+  --badge-green-bg: rgba(11, 138, 104, 0.10);
+  --badge-green-border: rgba(11, 138, 104, 0.26);
+  --badge-green-text: #0B7A5C;
+
+  --badge-violet-bg: rgba(109, 74, 255, 0.10);
+  --badge-violet-border: rgba(109, 74, 255, 0.26);
+  --badge-violet-text: #5836E0;
+
+  --badge-amber-bg: rgba(168, 101, 10, 0.12);
+  --badge-amber-border: rgba(168, 101, 10, 0.28);
+  --badge-amber-text: #8A5206;
+
+  --badge-blue-bg: rgba(47, 95, 208, 0.10);
+  --badge-blue-border: rgba(47, 95, 208, 0.26);
+  --badge-blue-text: #2A55BE;
+
+  --badge-red-bg: rgba(214, 38, 75, 0.10);
+  --badge-red-border: rgba(214, 38, 75, 0.28);
+  --badge-red-text: #B81B3C;
+
+  --success-soft: var(--badge-green-bg);
+  --warning-soft: var(--badge-amber-bg);
+  --danger-soft: var(--badge-red-bg);
+  --info-soft: var(--badge-blue-bg);
+
+  /* Typography */
+  --text-primary: #14121F;
+  --text-secondary: #565B6E;
+  --text-muted: #8A8FA3;
+  --text-caption: #5D6276;
+
+  /* Hero & Ambient Tokens */
+  --headline-gradient: linear-gradient(90deg, #C98A3D 0%, #6D4AFF 55%, #3B6BFF 100%);
+  --glow-orb-1: rgba(109, 74, 255, 0.14);
+  --glow-orb-2: rgba(79, 107, 255, 0.10);
+  --glow-orb-3: rgba(201, 138, 61, 0.08);
+  --grid-dot: rgba(20, 16, 50, 0.07);
+  --spotlight-color: rgba(109, 74, 255, 0.06);
+  --shimmer-color: rgba(255, 255, 255, 0.45);
+  --skeleton-base: rgba(20, 16, 50, 0.05);
+  --skeleton-shine: rgba(20, 16, 50, 0.11);
+  --noise-opacity: 0.014;
+  --qr-surface: #FFFFFF;
+  --document-surface: #FFFFFF;
+
+  /* Soft Layered Light Elevation */
+  --shadow-card: 0 20px 50px rgba(60, 40, 140, 0.12), 0 1px 3px rgba(20, 16, 50, 0.05);
+  --shadow-elevated: 0 24px 64px rgba(50, 35, 120, 0.18), 0 2px 6px rgba(20, 16, 50, 0.06);
+  --shadow-topbar: 0 8px 28px rgba(45, 35, 110, 0.08);
+  --shadow-drawer: 24px 0 60px rgba(25, 18, 65, 0.16);
+  --shadow-primary: 0 10px 24px -4px var(--primary-glow);
+  --shadow-primary-hover: 0 14px 30px -4px rgba(109, 74, 255, 0.36);
+  --shadow-vault: 0 22px 54px rgba(109, 74, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --shadow-focus: 0 0 0 4px rgba(109, 74, 255, 0.18);
+  --vault-card-bg: linear-gradient(145deg, rgba(109, 74, 255, 0.08), rgba(255, 255, 255, 0.96));
+  --nav-active-bg: linear-gradient(90deg, rgba(109, 74, 255, 0.12), rgba(79, 107, 255, 0.04));
+  --hero-panel-bg: radial-gradient(ellipse at 85% 30%, rgba(109, 74, 255, 0.10), transparent 50%), radial-gradient(ellipse at 20% 90%, rgba(201, 138, 61, 0.08), transparent 44%), rgba(255, 255, 255, 0.92);
 }

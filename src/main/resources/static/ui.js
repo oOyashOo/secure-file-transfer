@@ -98,7 +98,7 @@
     const offset = c * (1 - Math.max(0, Math.min(100, pct)) / 100);
     const stroke = expired ? "var(--danger)" : (pct < 20 ? "var(--warning)" : "var(--success)");
     return `<svg class="countdown-ring-svg" viewBox="0 0 44 44" aria-hidden="true">
-      <circle cx="22" cy="22" r="${r}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="3.5"/>
+      <circle cx="22" cy="22" r="${r}" fill="none" stroke="var(--border-strong)" stroke-width="3.5"/>
       <circle cx="22" cy="22" r="${r}" fill="none" stroke="${stroke}" stroke-width="3.5" stroke-linecap="round"
         stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"
         transform="rotate(-90 22 22)"/>
@@ -136,7 +136,167 @@
     els.forEach((el) => io.observe(el));
   }
 
+  /* ===== Theme Engine & Circular View-Transition Toggle ===== */
+  const META_COLORS = {
+    dark: "#0A0B12",
+    light: "#F6F5FB"
+  };
+
+  function getStoredTheme() {
+    try {
+      const val = window.localStorage.getItem("theme");
+      return (val === "light" || val === "dark") ? val : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveStoredTheme(theme) {
+    try {
+      window.localStorage.setItem("theme", theme);
+    } catch (_) {}
+  }
+
+  function getSystemTheme() {
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches
+      ? "light"
+      : "dark";
+  }
+
+  function getCurrentTheme() {
+    const attr = document.documentElement.getAttribute("data-theme");
+    if (attr === "light" || attr === "dark") return attr;
+    return getStoredTheme() || getSystemTheme();
+  }
+
+  function syncThemeControls(theme) {
+    const isLight = theme === "light";
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", META_COLORS[theme] || META_COLORS.dark);
+
+    document.querySelectorAll(".theme-toggle-btn").forEach((btn) => {
+      const nextLabel = isLight ? "Switch to dark theme" : "Switch to light theme";
+      btn.setAttribute("aria-label", nextLabel);
+      btn.setAttribute("aria-pressed", String(isLight));
+      btn.setAttribute("data-tooltip", isLight ? "Light mode" : "Dark mode");
+    });
+  }
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    syncThemeControls(theme);
+  }
+
+  let toggleSeq = 0;
+  function buildThemeToggleButton() {
+    toggleSeq += 1;
+    const maskId = `svMoonMask-${toggleSeq}`;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "theme-toggle-btn";
+    btn.innerHTML = `
+      <span class="theme-icons" aria-hidden="true">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="currentColor">
+          <defs>
+            <mask id="${maskId}">
+              <rect x="0" y="0" width="24" height="24" fill="white"/>
+              <circle class="moon-cut" cx="17" cy="7" r="6" fill="black"/>
+            </mask>
+          </defs>
+          <circle cx="12" cy="12" r="8" mask="url(#${maskId})"/>
+        </svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"/>
+          <g class="sun-rays">
+            <line x1="12" y1="2" x2="12" y2="4"/>
+            <line x1="12" y1="20" x2="12" y2="22"/>
+            <line x1="4.93" y1="4.93" x2="6.34" y2="6.34"/>
+            <line x1="17.66" y1="17.66" x2="19.07" y2="19.07"/>
+            <line x1="2" y1="12" x2="4" y2="12"/>
+            <line x1="20" y1="12" x2="22" y2="12"/>
+            <line x1="6.34" y1="17.66" x2="4.93" y2="19.07"/>
+            <line x1="19.07" y1="4.93" x2="17.66" y2="6.34"/>
+          </g>
+        </svg>
+      </span>
+    `;
+    btn.addEventListener("click", (event) => toggleTheme(btn, event));
+    return btn;
+  }
+
+  function mountThemeToggles(root = document) {
+    root.querySelectorAll("[data-theme-toggle-slot]").forEach((slot) => {
+      if (slot.dataset.mounted === "1") return;
+      slot.dataset.mounted = "1";
+      slot.replaceChildren(buildThemeToggleButton());
+    });
+    syncThemeControls(getCurrentTheme());
+  }
+
+  function toggleTheme(sourceBtn, event) {
+    const nextTheme = getCurrentTheme() === "light" ? "dark" : "light";
+    saveStoredTheme(nextTheme);
+
+    const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) {
+      applyTheme(nextTheme);
+      return;
+    }
+
+    if (typeof document.startViewTransition === "function") {
+      const rect = sourceBtn ? sourceBtn.getBoundingClientRect() : null;
+      const cx = (event && event.clientX) ? event.clientX : (rect ? rect.left + rect.width / 2 : window.innerWidth / 2);
+      const cy = (event && event.clientY) ? event.clientY : (rect ? rect.top + rect.height / 2 : window.innerHeight / 2);
+      const maxRadius = Math.hypot(
+        Math.max(cx, window.innerWidth - cx),
+        Math.max(cy, window.innerHeight - cy)
+      );
+
+      const transition = document.startViewTransition(() => {
+        applyTheme(nextTheme);
+      });
+
+      transition.ready.then(() => {
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${cx}px ${cy}px)`,
+              `circle(${maxRadius}px at ${cx}px ${cy}px)`
+            ]
+          },
+          {
+            duration: 600,
+            easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+            pseudoElement: "::view-transition-new(root)"
+          }
+        );
+      }).catch(() => {});
+      return;
+    }
+
+    // Fallback smooth 300ms color crossfade
+    document.documentElement.classList.add("theme-transitioning");
+    applyTheme(nextTheme);
+    window.setTimeout(() => {
+      document.documentElement.classList.remove("theme-transitioning");
+    }, 320);
+  }
+
+  function bindSystemThemeWatcher() {
+    if (!window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-color-scheme: light)");
+    const handler = (e) => {
+      if (getStoredTheme()) return; // Respect explicit user preference
+      applyTheme(e.matches ? "light" : "dark");
+    };
+    if (typeof mq.addEventListener === "function") mq.addEventListener("change", handler);
+    else if (typeof mq.addListener === "function") mq.addListener(handler);
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
+    applyTheme(getCurrentTheme());
+    mountThemeToggles(document);
+    bindSystemThemeWatcher();
     bindSpotlightCards(document);
     initScrollReveal();
   });
@@ -148,6 +308,12 @@
     formatCountdownRing,
     buildCountdownRingSvg,
     bindSpotlightCards,
-    initScrollReveal
+    initScrollReveal,
+    theme: {
+      get: getCurrentTheme,
+      apply: applyTheme,
+      toggle: toggleTheme,
+      mount: mountThemeToggles
+    }
   };
 })();

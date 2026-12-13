@@ -3,7 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0A0C10">
+    <meta name="theme-color" content="#0A0B12">
+    <script>
+        (function () {
+            var t = null;
+            try { t = window.localStorage.getItem("theme"); } catch (e) {}
+            if (t !== "light" && t !== "dark") {
+                t = (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
+            }
+            document.documentElement.setAttribute("data-theme", t);
+            var m = document.querySelector('meta[name="theme-color"]');
+            if (m) m.setAttribute("content", t === "light" ? "#F6F5FB" : "#0A0B12");
+        })();
+    </script>
     <title>SecureVault | Sign In</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -42,12 +54,15 @@
 
     <main id="mainAuth" class="auth-form-pane">
         <section class="auth-shell">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:18px;">
                 <a href="/index.html" class="brand" style="margin-bottom:0;font-size:18px;">
                     <span class="brand-mark" style="width:28px;height:28px;">S</span>
                     <span>Secure<span class="brand-accent">Vault</span></span>
                 </a>
-                <span class="badge-pill violet">TLS + GCM</span>
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <span class="badge-pill violet">TLS + GCM</span>
+                    <span data-theme-toggle-slot></span>
+                </div>
             </div>
 
             <h1 id="authHeading">Welcome back</h1>

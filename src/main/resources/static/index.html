@@ -3,7 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0A0C10">
+    <meta name="theme-color" content="#0A0B12">
+    <script>
+        (function () {
+            var t = null;
+            try { t = window.localStorage.getItem("theme"); } catch (e) {}
+            if (t !== "light" && t !== "dark") {
+                t = (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
+            }
+            document.documentElement.setAttribute("data-theme", t);
+            var m = document.querySelector('meta[name="theme-color"]');
+            if (m) m.setAttribute("content", t === "light" ? "#F6F5FB" : "#0A0B12");
+        })();
+    </script>
     <title>SecureVault | Private Cryptographic File Transfer</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,6 +43,7 @@
         </nav>
 
         <div class="nav-cta-row">
+            <span data-theme-toggle-slot></span>
             <a class="button button-ghost button-sm" href="/login.html">Sign In</a>
             <a class="button button-primary button-sm" href="/login.html">Send a File &rarr;</a>
         </div>
@@ -47,6 +60,10 @@
     </div>
     <a href="#how-it-works" class="nav-link" data-drawer-link>How it works</a>
     <a href="#features" class="nav-link" data-drawer-link>Architecture</a>
+    <div class="drawer-theme-row">
+        <span>Theme Appearance</span>
+        <span data-theme-toggle-slot></span>
+    </div>
     <a href="/login.html" class="button button-secondary" style="width:100%;">Sign In</a>
     <a href="/register.html" class="button button-primary" style="width:100%;">Send a File &rarr;</a>
 </aside>

@@ -3,7 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0A0C10">
+    <meta name="theme-color" content="#0A0B12">
+    <script>
+        (function () {
+            var t = null;
+            try { t = window.localStorage.getItem("theme"); } catch (e) {}
+            if (t !== "light" && t !== "dark") {
+                t = (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
+            }
+            document.documentElement.setAttribute("data-theme", t);
+            var m = document.querySelector('meta[name="theme-color"]');
+            if (m) m.setAttribute("content", t === "light" ? "#F6F5FB" : "#0A0B12");
+        })();
+    </script>
     <title>SecureVault | Encrypted File Download</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,6 +36,7 @@
             <span>Secure<span class="brand-accent">Vault</span></span>
         </a>
         <div class="nav-cta-row" style="display:flex;">
+            <span data-theme-toggle-slot></span>
             <a class="button button-secondary button-sm" href="/login.html">Send a File</a>
         </div>
     </div>
