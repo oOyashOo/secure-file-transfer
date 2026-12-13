@@ -35,11 +35,13 @@ jobs:
           java-version: "25"
           cache: maven
 
-      - name: Make Maven wrapper executable
-        run: chmod +x mvnw
+      - name: Verify Java and Maven
+        run: |
+          java -version
+          mvn -version
 
       - name: Compile application
-        run: ./mvnw clean compile -B
+        run: mvn clean compile -B
 
       - name: Run full test suite
         env:
@@ -51,4 +53,4 @@ jobs:
           SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE: 500MB
           SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE: 510MB
           APP_MALWARE_SCAN_ENABLED: "false"
-        run: ./mvnw test -B
+        run: mvn test -B
