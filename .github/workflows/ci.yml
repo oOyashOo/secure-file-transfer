@@ -19,7 +19,7 @@ jobs:
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -h localhost -u root -pci_root_password"
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u root -pci_root_password"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=10
@@ -43,7 +43,12 @@ jobs:
 
       - name: Run full test suite
         env:
-          DB_URL: jdbc:mysql://127.0.0.1:3306/secure_file_transfer?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-          DB_USERNAME: root
-          DB_PASSWORD: ci_root_password
+          SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/secure_file_transfer?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+          SPRING_DATASOURCE_USERNAME: root
+          SPRING_DATASOURCE_PASSWORD: ci_root_password
+          SPRING_JPA_HIBERNATE_DDL_AUTO: update
+          SPRING_JPA_OPEN_IN_VIEW: "false"
+          SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE: 500MB
+          SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE: 510MB
+          APP_MALWARE_SCAN_ENABLED: "false"
         run: ./mvnw test -B
