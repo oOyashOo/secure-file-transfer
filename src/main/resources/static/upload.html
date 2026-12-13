@@ -2303,7 +2303,8 @@ async function submitShareComposer() {
     const params = new URLSearchParams({ expiryPreset, permission });
     if (expiryPreset === "CUSTOM") {
         if (!expiresAt) return showToast("Pick a custom expiration date & time.", "warn");
-        params.set("expiresAt", expiresAt);
+        const parsedCustom = new Date(expiresAt);
+        params.set("expiresAt", Number.isNaN(parsedCustom.getTime()) ? expiresAt : parsedCustom.toISOString());
     }
     if (maxDownloads) params.set("maxDownloads", maxDownloads);
 

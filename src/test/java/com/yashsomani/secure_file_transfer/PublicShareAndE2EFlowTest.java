@@ -220,6 +220,7 @@ class PublicShareAndE2EFlowTest {
         JsonNode info = objectMapper.readTree(infoRes.getResponse().getContentAsString());
         assertEquals("qr-brief.txt", info.get("fileName").asText());
         assertNotNull(info.get("createdAt"));
+        assertTrue(info.get("createdAt").asText().endsWith("Z"), "createdAt must serialize with UTC offset: " + info.get("createdAt").asText());
         assertTrue(info.get("passwordProtected").asBoolean());
 
         // Revoked user session on another tab must NOT block public link access

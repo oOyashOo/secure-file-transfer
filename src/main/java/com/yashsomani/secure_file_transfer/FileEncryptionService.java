@@ -1,6 +1,9 @@
 package com.yashsomani.secure_file_transfer;
 
 import com.yashsomani.secure_file_transfer.security.KeyStorageProvider;
+import com.yashsomani.secure_file_transfer.storage.EncryptedObjectStorage;
+import com.yashsomani.secure_file_transfer.storage.LocalFileSystemObjectStorage;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -43,13 +46,22 @@ public class FileEncryptionService {
     private static final int TAG_SIZE = 128;
 
     private final KeyStorageProvider keyStorageProvider;
+    private final EncryptedObjectStorage objectStorage;
     private final SecureRandom secureRandom = new SecureRandom();
 
     private final Path encryptedDirectory = Paths.get("encrypted-uploads").toAbsolutePath().normalize();
     private final Path decryptedDirectory = Paths.get("decrypted-uploads").toAbsolutePath().normalize();
 
     public FileEncryptionService(KeyStorageProvider keyStorageProvider) {
+        this(keyStorageProvider, new LocalFileSystemObjectStorage());
+    }
+
+    @Autowired
+    public FileEncryptionService(
+            KeyStorageProvider keyStorageProvider,
+            EncryptedObjectStorage objectStorage) {
         this.keyStorageProvider = keyStorageProvider;
+        this.objectStorage = objectStorage;
     }
 
     public EncryptionResult encryptFile(MultipartFile file) throws Exception {
@@ -106,6 +118,14 @@ public class FileEncryptionService {
             throw e;
         }
 
+        if (objectStorage.isRemote()) {
+            try {
+                objectStorage.putObject(encryptedFileName, destination);
+            } finally {
+                Files.deleteIfExists(destination);
+            }
+        }
+
         String wrappedDek = wrapDek(dek, kek);
         return new EncryptionResult(encryptedFileName, kekVersion, wrappedDek, ENVELOPE_SCHEME);
     }
@@ -143,10 +163,10 @@ public class FileEncryptionService {
             String wrappedDataKey,
             OutputStream outputStream) throws Exception {
 
-        Path encryptedPath = resolveEncryptedPath(encryptedFileName);
+        String safeEncrypted = validateSafeEncryptedName(encryptedFileName);
         SecretKey decryptionKey = resolveDecryptionKey(keyVersion, wrappedDataKey);
 
-        try (InputStream inputStream = Files.newInputStream(encryptedPath)) {
+        try (InputStream inputStream = objectStorage.openObjectStream(safeEncrypted)) {
             byte[] nonce = inputStream.readNBytes(NONCE_SIZE);
             if (nonce.length != NONCE_SIZE) {
                 throw new IOException("Invalid encrypted file!");
@@ -172,8 +192,7 @@ public class FileEncryptionService {
     public String decryptFile(String encryptedFileName, String keyVersion) throws Exception {
         Files.createDirectories(decryptedDirectory);
 
-        String safeEncrypted = Paths.get(encryptedFileName).getFileName().toString();
-        Path encryptedPath = resolveEncryptedPath(safeEncrypted);
+        String safeEncrypted = validateSafeEncryptedName(encryptedFileName);
 
         String storedName = safeEncrypted.substring(0, safeEncrypted.length() - 4);
         int separator = storedName.indexOf('_');
@@ -186,7 +205,7 @@ public class FileEncryptionService {
         Path destination = decryptedDirectory.resolve(decryptedFileName);
 
         SecretKey secretKey = loadExistingKey(keyVersion);
-        Path temporaryFile = decryptToTemporaryFileInternal(encryptedPath, secretKey);
+        Path temporaryFile = decryptToTemporaryFileInternal(safeEncrypted, secretKey);
 
         boolean successful = false;
         try {
@@ -210,9 +229,9 @@ public class FileEncryptionService {
             String wrappedDataKey) throws Exception {
 
         Files.createDirectories(decryptedDirectory);
-        Path encryptedPath = resolveEncryptedPath(encryptedFileName);
+        String safeEncrypted = validateSafeEncryptedName(encryptedFileName);
         SecretKey decryptionKey = resolveDecryptionKey(keyVersion, wrappedDataKey);
-        return decryptToTemporaryFileInternal(encryptedPath, decryptionKey);
+        return decryptToTemporaryFileInternal(safeEncrypted, decryptionKey);
     }
 
     /**
@@ -261,7 +280,10 @@ public class FileEncryptionService {
             throw new java.util.NoSuchElementException("Encrypted file payload is missing.");
         }
         try {
-            resolveEncryptedPath(encryptedFileName);
+            String safeName = validateSafeEncryptedName(encryptedFileName);
+            if (!objectStorage.objectExists(safeName)) {
+                throw new java.util.NoSuchElementException("Encrypted file payload is unavailable on server storage.");
+            }
             if (!keyStorageProvider.keyExists(keyVersion)) {
                 throw new java.util.NoSuchElementException("Decryption key is unavailable on server storage.");
             }
@@ -272,16 +294,15 @@ public class FileEncryptionService {
         }
     }
 
-    private Path resolveEncryptedPath(String encryptedFileName) throws IOException {
-        String safeName = Paths.get(encryptedFileName).getFileName().toString();
-        Path encryptedPath = encryptedDirectory.resolve(safeName).normalize();
-        if (!encryptedPath.startsWith(encryptedDirectory) || !Files.isRegularFile(encryptedPath)) {
-            throw new IOException("Encrypted file not found!");
+    private String validateSafeEncryptedName(String encryptedFileName) throws IOException {
+        if (encryptedFileName == null || encryptedFileName.isBlank()) {
+            throw new IOException("Invalid encrypted file!");
         }
+        String safeName = Paths.get(encryptedFileName).getFileName().toString();
         if (!safeName.endsWith(".enc")) {
             throw new IOException("Invalid encrypted file!");
         }
-        return encryptedPath;
+        return safeName;
     }
 
     private SecretKey resolveDecryptionKey(String keyVersion, String wrappedDataKey) throws Exception {
@@ -322,11 +343,11 @@ public class FileEncryptionService {
         return new SecretKeySpec(rawDek, "AES");
     }
 
-    private Path decryptToTemporaryFileInternal(Path encryptedPath, SecretKey secretKey) throws Exception {
+    private Path decryptToTemporaryFileInternal(String safeEncryptedName, SecretKey secretKey) throws Exception {
         Path temporaryFile = Files.createTempFile(decryptedDirectory, "decrypt-", ".tmp");
 
         try (
-                InputStream inputStream = Files.newInputStream(encryptedPath);
+                InputStream inputStream = objectStorage.openObjectStream(safeEncryptedName);
                 OutputStream outputStream = Files.newOutputStream(temporaryFile)) {
             byte[] nonce = inputStream.readNBytes(NONCE_SIZE);
             if (nonce.length != NONCE_SIZE) {
@@ -419,6 +440,7 @@ public class FileEncryptionService {
             }
         }
 
+        objectStorage.deleteObject(safeName);
         Files.deleteIfExists(encryptedPath);
     }
 }

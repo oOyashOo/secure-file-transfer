@@ -1,6 +1,6 @@
 package com.yashsomani.secure_file_transfer.dto;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 public class FileShareResponse {
 
@@ -11,8 +11,8 @@ public class FileShareResponse {
     private Long fileSize;
     private String senderUsername;
     private String recipientUsername;
-    private LocalDateTime sharedAt;
-    private LocalDateTime expiresAt;
+    private Instant sharedAt;
+    private Instant expiresAt;
     private boolean expired;
     private boolean revoked;
     private String permission;
@@ -27,8 +27,8 @@ public class FileShareResponse {
             Long fileSize,
             String senderUsername,
             String recipientUsername,
-            LocalDateTime sharedAt,
-            LocalDateTime expiresAt,
+            Instant sharedAt,
+            Instant expiresAt,
             boolean expired) {
         this(shareId, fileId, fileName, contentType, fileSize, senderUsername, recipientUsername,
                 sharedAt, expiresAt, expired, false, "DOWNLOAD", null, 0);
@@ -42,8 +42,8 @@ public class FileShareResponse {
             Long fileSize,
             String senderUsername,
             String recipientUsername,
-            LocalDateTime sharedAt,
-            LocalDateTime expiresAt,
+            Instant sharedAt,
+            Instant expiresAt,
             boolean expired,
             boolean revoked,
             String permission,
@@ -73,8 +73,8 @@ public class FileShareResponse {
     public Long getFileSize() { return fileSize; }
     public String getSenderUsername() { return senderUsername; }
     public String getRecipientUsername() { return recipientUsername; }
-    public LocalDateTime getSharedAt() { return sharedAt; }
-    public LocalDateTime getExpiresAt() { return expiresAt; }
+    public Instant getSharedAt() { return sharedAt; }
+    public Instant getExpiresAt() { return expiresAt; }
     public boolean isExpired() { return expired; }
     public boolean isRevoked() { return revoked; }
     public String getPermission() { return permission; }

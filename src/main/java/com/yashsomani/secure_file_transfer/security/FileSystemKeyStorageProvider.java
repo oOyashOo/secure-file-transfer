@@ -1,13 +1,17 @@
 package com.yashsomani.secure_file_transfer.security;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 
+import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -16,15 +20,26 @@ public class FileSystemKeyStorageProvider implements KeyStorageProvider {
     private final Path keyDirectory;
     private final Path registryFile;
     private final Path activeKekFile;
+    private final String masterKey;
 
     public FileSystemKeyStorageProvider() {
-        this(Paths.get("keys").toAbsolutePath().normalize());
+        this(Paths.get("keys").toAbsolutePath().normalize(), "");
+    }
+
+    @Autowired
+    public FileSystemKeyStorageProvider(@Value("${app.encryption.master-key:}") String masterKey) {
+        this(Paths.get("keys").toAbsolutePath().normalize(), masterKey);
     }
 
     public FileSystemKeyStorageProvider(Path keyDirectory) {
+        this(keyDirectory, "");
+    }
+
+    public FileSystemKeyStorageProvider(Path keyDirectory, String masterKey) {
         this.keyDirectory = keyDirectory;
         this.registryFile = keyDirectory.resolve("key-registry.txt");
         this.activeKekFile = keyDirectory.resolve("active-kek.txt");
+        this.masterKey = masterKey == null ? "" : masterKey.trim();
     }
 
     private Path getKeyPath(String keyVersion) {
@@ -111,27 +126,47 @@ public class FileSystemKeyStorageProvider implements KeyStorageProvider {
                     "Registered AES key is missing: " + keyVersion);
         }
 
-        if (!Files.isRegularFile(keyPath)) {
-            throw new IllegalStateException(
-                    "Key not found: " + keyVersion);
+        if (Files.isRegularFile(keyPath)) {
+            byte[] keyBytes = Files.readAllBytes(keyPath);
+
+            if (keyBytes.length != 32) {
+                throw new IllegalStateException(
+                        "Invalid AES-256 key: " + keyVersion);
+            }
+
+            registerKeyVersion(keyVersion);
+
+            return new SecretKeySpec(keyBytes, "AES");
         }
 
-        byte[] keyBytes = Files.readAllBytes(keyPath);
-
-        if (keyBytes.length != 32) {
-            throw new IllegalStateException(
-                    "Invalid AES-256 key: " + keyVersion);
+        SecretKey derived = deriveDeterministicKekIfConfigured(keyVersion);
+        if (derived != null) {
+            return derived;
         }
 
-        registerKeyVersion(keyVersion);
-
-        return new SecretKeySpec(keyBytes, "AES");
+        throw new IllegalStateException(
+                "Key not found: " + keyVersion);
     }
 
     @Override
     public boolean keyExists(String keyVersion) throws Exception {
+        if (Files.isRegularFile(getKeyPath(keyVersion))) {
+            return true;
+        }
+        return deriveDeterministicKekIfConfigured(keyVersion) != null;
+    }
 
-        return Files.isRegularFile(getKeyPath(keyVersion));
+    private SecretKey deriveDeterministicKekIfConfigured(String keyVersion) throws Exception {
+        if (masterKey.isEmpty() || masterKey.startsWith("CHANGE_ME")) {
+            return null;
+        }
+        if (keyVersion == null || !keyVersion.matches("^kek-v\\d+$")) {
+            return null;
+        }
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(masterKey.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        byte[] derived = mac.doFinal(("SecureVault:file-kek:" + keyVersion).getBytes(StandardCharsets.UTF_8));
+        return new SecretKeySpec(derived, "AES");
     }
 
     @Override

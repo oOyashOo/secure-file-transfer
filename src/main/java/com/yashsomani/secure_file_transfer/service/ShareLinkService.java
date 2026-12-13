@@ -20,6 +20,7 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -114,12 +115,12 @@ public class ShareLinkService {
                 file.getOriginalFilename(),
                 saved.getPermission().name(),
                 saved.isPasswordProtected(),
-                saved.getExpiresAt(),
+                toInstant(saved.getExpiresAt()),
                 saved.isExpired(),
                 saved.isRevoked(),
                 saved.getMaxDownloads(),
                 saved.getDownloadCount(),
-                saved.getCreatedAt(),
+                toInstant(saved.getCreatedAt()),
                 shareUrl,
                 qrSvg
         );
@@ -137,12 +138,12 @@ public class ShareLinkService {
                         link.getFile().getOriginalFilename(),
                         link.getPermission().name(),
                         link.isPasswordProtected(),
-                        link.getExpiresAt(),
+                        toInstant(link.getExpiresAt()),
                         link.isExpired(),
                         link.isRevoked(),
                         link.getMaxDownloads(),
                         link.getDownloadCount(),
-                        link.getCreatedAt(),
+                        toInstant(link.getCreatedAt()),
                         null,
                         null
                 ))
@@ -181,8 +182,8 @@ public class ShareLinkService {
         info.put("sharedBy", link.getOwner().getUsername());
         info.put("permission", link.getPermission().name());
         info.put("passwordProtected", link.isPasswordProtected());
-        info.put("createdAt", link.getCreatedAt());
-        info.put("expiresAt", link.getExpiresAt());
+        info.put("createdAt", toInstant(link.getCreatedAt()));
+        info.put("expiresAt", toInstant(link.getExpiresAt()));
         info.put("maxDownloads", link.getMaxDownloads());
         info.put("downloadCount", link.getDownloadCount());
         return info;
@@ -295,6 +296,10 @@ public class ShareLinkService {
         } catch (Exception e) {
             throw new IllegalStateException("SHA-256 unavailable", e);
         }
+    }
+
+    private Instant toInstant(LocalDateTime dateTime) {
+        return dateTime == null ? null : dateTime.atZone(ZoneId.systemDefault()).toInstant();
     }
 
     private User getUser(String email) {

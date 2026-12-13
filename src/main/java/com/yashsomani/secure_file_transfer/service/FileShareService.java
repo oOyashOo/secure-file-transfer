@@ -17,7 +17,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -67,13 +69,17 @@ public class FileShareService {
                 file.getFileSize(),
                 share.getSender().getUsername(),
                 share.getRecipient().getUsername(),
-                share.getSharedAt(),
-                share.getExpiresAt(),
+                toInstant(share.getSharedAt()),
+                toInstant(share.getExpiresAt()),
                 share.isExpired(),
                 share.isRevoked(),
                 share.getPermission().name(),
                 share.getMaxDownloads(),
                 share.getDownloadCount());
+    }
+
+    private static Instant toInstant(LocalDateTime dateTime) {
+        return dateTime == null ? null : dateTime.atZone(ZoneId.systemDefault()).toInstant();
     }
 
     @Transactional
