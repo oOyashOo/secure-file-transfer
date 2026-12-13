@@ -5,7 +5,9 @@ import com.yashsomani.secure_file_transfer.User;
 import com.yashsomani.secure_file_transfer.entity.Folder;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -51,6 +53,29 @@ public interface FileRepository extends JpaRepository<FileMetadata, Long> {
             @Param("toDate") LocalDateTime toDate,
             Pageable pageable
     );
+
+    @Query("""
+        SELECT f FROM FileMetadata f
+        WHERE f.owner = :owner
+          AND f.deleted = :deleted
+          AND (:query IS NULL OR LOWER(f.originalFilename) LIKE LOWER(CONCAT('%', :query, '%')))
+          AND (:folderId IS NULL OR (:folderId = -1L AND f.folder IS NULL) OR f.folder.id = :folderId)
+          AND (:fromDate IS NULL OR f.uploadedAt >= :fromDate)
+          AND (:toDate IS NULL OR f.uploadedAt <= :toDate)
+        """)
+    List<FileMetadata> searchAllFiles(
+            @Param("owner") User owner,
+            @Param("deleted") boolean deleted,
+            @Param("query") String query,
+            @Param("folderId") Long folderId,
+            @Param("fromDate") LocalDateTime fromDate,
+            @Param("toDate") LocalDateTime toDate,
+            Sort sort
+    );
+
+    @Modifying
+    @Query("UPDATE FileMetadata f SET f.downloadCount = f.downloadCount + 1 WHERE f.id = :id")
+    int incrementDownloadCountById(@Param("id") Long id);
 
     @Query("""
         SELECT COALESCE(SUM(f.fileSize), 0) FROM FileMetadata f

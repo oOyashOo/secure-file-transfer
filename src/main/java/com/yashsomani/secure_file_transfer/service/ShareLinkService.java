@@ -1,5 +1,6 @@
 package com.yashsomani.secure_file_transfer.service;
 
+import com.yashsomani.secure_file_transfer.FileEncryptionService;
 import com.yashsomani.secure_file_transfer.FileMetadata;
 import com.yashsomani.secure_file_transfer.User;
 import com.yashsomani.secure_file_transfer.dto.ShareLinkResponse;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -24,9 +26,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class ShareLinkService {
+
+    private record DownloadTicket(String tokenHash, Instant expiresAt) {}
 
     private final ShareLinkRepository shareLinkRepository;
     private final FileRepository fileRepository;
@@ -35,7 +40,9 @@ public class ShareLinkService {
     private final QrCodeService qrCodeService;
     private final SecurityLogService securityLogService;
     private final NotificationService notificationService;
+    private final FileEncryptionService encryptionService;
     private final SecureRandom secureRandom = new SecureRandom();
+    private final Map<String, DownloadTicket> downloadTickets = new ConcurrentHashMap<>();
 
     public ShareLinkService(
             ShareLinkRepository shareLinkRepository,
@@ -44,7 +51,8 @@ public class ShareLinkService {
             PasswordEncoder passwordEncoder,
             QrCodeService qrCodeService,
             SecurityLogService securityLogService,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            FileEncryptionService encryptionService) {
         this.shareLinkRepository = shareLinkRepository;
         this.fileRepository = fileRepository;
         this.userRepository = userRepository;
@@ -52,6 +60,7 @@ public class ShareLinkService {
         this.qrCodeService = qrCodeService;
         this.securityLogService = securityLogService;
         this.notificationService = notificationService;
+        this.encryptionService = encryptionService;
     }
 
     @Transactional
@@ -172,16 +181,63 @@ public class ShareLinkService {
         info.put("sharedBy", link.getOwner().getUsername());
         info.put("permission", link.getPermission().name());
         info.put("passwordProtected", link.isPasswordProtected());
+        info.put("createdAt", link.getCreatedAt());
         info.put("expiresAt", link.getExpiresAt());
         info.put("maxDownloads", link.getMaxDownloads());
         info.put("downloadCount", link.getDownloadCount());
         return info;
     }
 
+    @Transactional(readOnly = true)
+    public void preflightDownloadCheck(String rawToken, String password) {
+        ShareLink link = resolveValidLink(rawToken);
+        validateLinkCredentials(link, password, true);
+        FileMetadata file = link.getFile();
+        encryptionService.verifyArtifactAvailable(file.getEncryptedFilename(), file.getKeyVersion());
+    }
+
+    @Transactional(readOnly = true)
+    public String issueDownloadTicket(String rawToken, String password) {
+        preflightDownloadCheck(rawToken, password);
+        ShareLink link = resolveValidLink(rawToken);
+
+        pruneExpiredTickets();
+        byte[] ticketBytes = new byte[24];
+        secureRandom.nextBytes(ticketBytes);
+        String ticket = Base64.getUrlEncoder().withoutPadding().encodeToString(ticketBytes);
+        downloadTickets.put(ticket, new DownloadTicket(link.getTokenHash(), Instant.now().plusSeconds(120)));
+        return ticket;
+    }
+
+    @Transactional
+    public FileMetadata consumeDownloadTicketAndAuthorize(String rawToken, String ticket) {
+        if (rawToken == null || rawToken.isBlank() || ticket == null || ticket.isBlank()) {
+            throw new SecurityException("Download authorization ticket is required.");
+        }
+        DownloadTicket entry = downloadTickets.remove(ticket.trim());
+        String expectedTokenHash = sha256Hex(rawToken.trim());
+        if (entry == null || entry.expiresAt().isBefore(Instant.now())
+                || !MessageDigest.isEqual(
+                        entry.tokenHash().getBytes(StandardCharsets.US_ASCII),
+                        expectedTokenHash.getBytes(StandardCharsets.US_ASCII))) {
+            throw new SecurityException("Download authorization expired. Please retry.");
+        }
+
+        ShareLink link = resolveValidLink(rawToken);
+        if (link.getPermission() == SharePermission.VIEW_ONLY) {
+            throw new SecurityException("This share link allows preview only; downloading is disabled.");
+        }
+        return recordAuthorizedAccess(link, true);
+    }
+
     @Transactional
     public FileMetadata authorizePublicAccess(String rawToken, String password, boolean isDownload) {
         ShareLink link = resolveValidLink(rawToken);
+        validateLinkCredentials(link, password, isDownload);
+        return recordAuthorizedAccess(link, isDownload);
+    }
 
+    private void validateLinkCredentials(ShareLink link, String password, boolean isDownload) {
         if (isDownload && link.getPermission() == SharePermission.VIEW_ONLY) {
             throw new SecurityException("This share link allows preview only; downloading is disabled.");
         }
@@ -190,6 +246,10 @@ public class ShareLinkService {
                 throw new SecurityException("Incorrect share link password.");
             }
         }
+    }
+
+    private FileMetadata recordAuthorizedAccess(ShareLink link, boolean isDownload) {
+        FileMetadata file = link.getFile();
 
         link.setLastAccessedAt(LocalDateTime.now());
         if (isDownload) {
@@ -197,11 +257,16 @@ public class ShareLinkService {
             notificationService.createNotification(
                     link.getOwner().getEmail(),
                     "FILE_DOWNLOADED",
-                    "Your shared link for \"" + link.getFile().getOriginalFilename() + "\" was downloaded."
+                    "Your shared link for \"" + file.getOriginalFilename() + "\" was downloaded."
             );
         }
         shareLinkRepository.save(link);
-        return link.getFile();
+        return file;
+    }
+
+    private void pruneExpiredTickets() {
+        Instant now = Instant.now();
+        downloadTickets.entrySet().removeIf(e -> e.getValue().expiresAt().isBefore(now));
     }
 
     private ShareLink resolveValidLink(String rawToken) {

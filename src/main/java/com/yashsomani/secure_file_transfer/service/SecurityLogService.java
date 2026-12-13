@@ -72,7 +72,7 @@ public class SecurityLogService {
     @Transactional(readOnly = true)
     @PreAuthorize("authentication.name == #email")
     public List<SecurityLogResponse> getLogsForUser(String email, String actionFilter) {
-        String normalizedFilter = actionFilter == null ? "" : actionFilter.trim().toUpperCase(Locale.ROOT);
+        String normalizedFilter = normalizeActionFilter(actionFilter);
 
         List<SecurityActivityLog> logs;
         if (normalizedFilter.isEmpty() || "ALL".equals(normalizedFilter)) {
@@ -96,7 +96,7 @@ public class SecurityLogService {
         int safeSize = Math.min(100, Math.max(1, size));
         PageRequest pageable = PageRequest.of(safePage, safeSize);
 
-        String normalizedFilter = actionFilter == null ? "" : actionFilter.trim().toUpperCase(Locale.ROOT);
+        String normalizedFilter = normalizeActionFilter(actionFilter);
         Page<SecurityActivityLog> result;
 
         if (normalizedFilter.isEmpty() || "ALL".equals(normalizedFilter)) {
@@ -115,6 +115,20 @@ public class SecurityLogService {
             return 0L;
         }
         return securityLogRepository.deleteByCreatedAtBefore(LocalDateTime.now().minusDays(retentionDays));
+    }
+
+    private String normalizeActionFilter(String actionFilter) {
+        if (actionFilter == null) {
+            return "";
+        }
+        String norm = actionFilter.trim().toUpperCase(Locale.ROOT);
+        if ("FILE_REVOKE".equals(norm)) {
+            return "SHARE_REVOKE";
+        }
+        if ("TWO_FACTOR_ENABLED".equals(norm)) {
+            return "TWO_FA_ENABLED";
+        }
+        return norm;
     }
 
     private SecurityLogResponse toResponse(SecurityActivityLog log) {

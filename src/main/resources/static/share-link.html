@@ -257,6 +257,29 @@ previewBtn.addEventListener("click", async () => {
     }
 });
 
+async function refreshLimitStateAfterDownload() {
+    if (!linkMeta) return;
+    try {
+        const res = await fetch(`/api/share-links/public/${encodeURIComponent(token)}`);
+        if (res.ok) {
+            const data = await res.json();
+            linkMeta = data;
+            if (data.maxDownloads) {
+                limitInfoBadge.textContent = `Downloads: ${data.downloadCount}/${data.maxDownloads}`;
+                limitInfoBadge.hidden = false;
+            }
+            return;
+        }
+        if (res.status === 410 && linkMeta.maxDownloads) {
+            const nextCount = Math.min(linkMeta.maxDownloads, Number(linkMeta.downloadCount || 0) + 1);
+            limitInfoBadge.textContent = `Downloads: ${nextCount}/${linkMeta.maxDownloads} (limit reached)`;
+            limitInfoBadge.hidden = false;
+            downloadBtn.disabled = true;
+            metaEl.textContent = "Download started. This share link has now reached its download limit.";
+        }
+    } catch (_) {}
+}
+
 downloadBtn.addEventListener("click", async () => {
     errorBox.hidden = true;
     downloadBtn.disabled = true;
@@ -266,30 +289,34 @@ downloadBtn.addEventListener("click", async () => {
     try {
         const body = new URLSearchParams();
         if (linkMeta && linkMeta.passwordProtected) body.append("password", passwordInput.value);
-        const res = await fetch(`/api/share-links/public/${encodeURIComponent(token)}/download`, {
+        const res = await fetch(`/api/share-links/public/${encodeURIComponent(token)}/authorize`, {
             method: "POST",
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
             body
         });
+        const text = await res.text();
+        let data = {};
+        try { data = text ? JSON.parse(text) : {}; } catch (_) { data = { message: text }; }
         if (!res.ok) {
             dlProgressWrap.hidden = true;
-            if (res.status === 403) { showError("Incorrect link password or downloads disabled.", true); return; }
-            if (res.status === 410) throw new Error("This share link has expired or reached its download limit.");
-            throw new Error("Download failed.");
+            const errMsg = data.reason || data.message || data.detail || "";
+            if (res.status === 403) { showError(errMsg || "Incorrect link password or downloads disabled.", true); return; }
+            if (res.status === 410) throw new Error(errMsg || "This share link has expired or reached its download limit.");
+            if (res.status === 404) throw new Error(errMsg || "Encrypted file payload is unavailable on server storage.");
+            throw new Error(errMsg || "Download failed.");
         }
-        dlProgressFill.style.transform = "scaleX(0.85)";
-        const ct = res.headers.get("Content-Type") || "";
-        dlProgressFill.style.transform = "scaleX(1)";
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
+        dlProgressFill.style.transform = "scaleX(0.9)";
         const a = document.createElement("a");
-        a.href = url;
+        a.href = data.downloadUrl;
         a.download = linkMeta ? linkMeta.fileName : "shared-file";
+        a.rel = "noopener";
+        a.style.display = "none";
         document.body.appendChild(a);
         a.click();
         a.remove();
-        setTimeout(() => { URL.revokeObjectURL(url); dlProgressWrap.hidden = true; }, 1000);
-        await init();
+        dlProgressFill.style.transform = "scaleX(1)";
+        setTimeout(() => { dlProgressWrap.hidden = true; }, 1200);
+        setTimeout(() => { refreshLimitStateAfterDownload(); }, 1300);
     } catch (err) {
         dlProgressWrap.hidden = true;
         showError(err.message, false);

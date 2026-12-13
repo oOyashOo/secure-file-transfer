@@ -41,6 +41,11 @@ public class SessionTrackingFilter extends OncePerRequestFilter {
             if (sessionManagementService.isSessionRevoked(sessionId)) {
                 SecurityContextHolder.clearContext();
                 session.invalidate();
+                String uri = request.getRequestURI();
+                if (uri != null && (uri.startsWith("/api/share-links/public/") || "/share-link.html".equals(uri))) {
+                    filterChain.doFilter(request, response);
+                    return;
+                }
                 response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                 response.setContentType("application/json");
                 response.getWriter().write("{\"message\":\"Session has been revoked. Please sign in again.\"}");

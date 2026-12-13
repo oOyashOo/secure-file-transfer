@@ -501,7 +501,7 @@ async function loadNotifications() {
             apiJson("/api/notifications"),
             apiJson("/api/notifications/unread-count")
         ]);
-        const unread = countRes.unreadCount || 0;
+        const unread = countRes.count ?? countRes.unreadCount ?? 0;
         const badge = document.getElementById("notificationCount");
         const sideBadge = document.getElementById("sidebarNotifBadge");
         badge.textContent = unread > 99 ? "99+" : unread;

@@ -672,10 +672,10 @@
                             <option value="FILE_UPLOAD">File Upload</option>
                             <option value="FILE_DOWNLOAD">File Download</option>
                             <option value="FILE_SHARE">File Share</option>
-                            <option value="FILE_REVOKE">Share Revoked</option>
+                            <option value="SHARE_REVOKE">Share Revoked</option>
                             <option value="FILE_DELETE">File Delete</option>
                             <option value="UNAUTHORIZED_ACCESS">Unauthorized Access</option>
-                            <option value="TWO_FACTOR_ENABLED">2FA Enabled</option>
+                            <option value="TWO_FA_ENABLED">2FA Enabled</option>
                             <option value="KEY_ROTATION">Key Rotation</option>
                         </select>
                         <button type="button" class="button button-secondary button-sm" onclick="loadSecurityLogs(logsPageState.page)">Refresh</button>
@@ -851,6 +851,7 @@ let eventSource = null;
 let myFilesCache = [];
 let foldersCache = [];
 let shareLinksCache = [];
+const sessionCreatedShareLinks = new Map();
 let searchDebounceTimer = null;
 let fileViewMode = "table";
 let shareComposerMode = "link";
@@ -1663,7 +1664,7 @@ async function bulkDeleteSelected() {
             body: JSON.stringify(ids)
         });
         clearFileSelection();
-        showToast(res.message || "Selected files updated.");
+        showToast(res.message || `${res.deletedCount ?? ids.length} file(s) ${res.permanent ? "permanently deleted" : "moved to Trash"}.`);
         await loadMyFiles(0);
     } catch (err) {
         showToast(err.message, "error");
@@ -1689,7 +1690,7 @@ async function bulkDownloadSelected() {
         document.body.appendChild(a);
         a.click();
         a.remove();
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
         showToast("ZIP bundle downloaded.");
     } catch (err) {
         showToast(err.message, "error");
@@ -1823,11 +1824,26 @@ async function openTimelineModal(fileId, filename) {
 }
 
 /* ===== Preview & Download ===== */
+async function readHttpErrorMessage(res, fallback) {
+    if (res.status === 401) {
+        window.location.href = "/login.html";
+        return "Session expired.";
+    }
+    const text = await res.text().catch(() => "");
+    if (!text) return fallback;
+    try {
+        const parsed = JSON.parse(text);
+        return parsed.reason || parsed.message || parsed.detail || parsed.error || fallback;
+    } catch (_) {
+        return text;
+    }
+}
+
 async function downloadFile(id, filename, isShared = false) {
     const endpoint = isShared ? `/api/files/shares/${id}/download` : `/api/files/${id}/download`;
     try {
         const res = await fetch(endpoint, { method: "POST", credentials: "same-origin" });
-        if (!res.ok) throw new Error((await res.text()) || "Download failed.");
+        if (!res.ok) throw new Error(await readHttpErrorMessage(res, "Download failed."));
         const blob = await res.blob();
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -1836,7 +1852,7 @@ async function downloadFile(id, filename, isShared = false) {
         document.body.appendChild(a);
         a.click();
         a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
         showToast("Integrity verified & download started.");
     } catch (err) {
         showToast(err.message, "error");
@@ -1867,7 +1883,7 @@ async function previewFile(id, fileName, contentType, isShared = false) {
                 throw new Error("This file exceeds the 25 MB inline preview limit. Use Download to open it locally.");
             }
             metaEl.textContent = `${contentType || "File"} · Preview unavailable`;
-            throw new Error((await res.text()) || "Preview unavailable (" + res.status + ").");
+            throw new Error(await readHttpErrorMessage(res, "Preview unavailable (" + res.status + ")."));
         }
         const detectedType = (res.headers.get("Content-Type") || contentType || "").toLowerCase();
         metaEl.textContent = detectedType;
@@ -2319,6 +2335,7 @@ async function submitShareComposer() {
             if (usePwd && !pwd) return showToast("Enter a password or disable password protection.", "warn");
             if (pwd) params.set("password", pwd);
             const link = await apiJson(`/api/share-links/${fileId}?` + params.toString(), { method: "POST" });
+            if (link && link.id != null) sessionCreatedShareLinks.set(String(link.id), link);
             showToast("Encrypted share link ready.");
             openShareLinkResultModal(link);
         }
@@ -2331,9 +2348,12 @@ async function submitShareComposer() {
 }
 
 function openShareLinkResultModal(link) {
+    const cached = link && link.id != null ? sessionCreatedShareLinks.get(String(link.id)) : null;
+    const resolvedLink = (link && link.shareUrl) ? link : (cached || link);
     const note = document.getElementById("shareNoteInput")?.value.trim() || "";
-    const ring = window.SVUI ? window.SVUI.formatCountdownRing(link.expiresAt, link.createdAt) : { label: "Active", pct: 100, expired: false };
+    const ring = window.SVUI ? window.SVUI.formatCountdownRing(resolvedLink.expiresAt, resolvedLink.createdAt) : { label: "Active", pct: 100, expired: false };
     const ringSvg = window.SVUI ? window.SVUI.buildCountdownRingSvg(ring.pct, ring.expired) : "";
+    const hasRawUrl = Boolean(resolvedLink && resolvedLink.shareUrl);
 
     openCustomModal("Encrypted Share Ready", `
         <div class="celebration-wrap">
@@ -2341,31 +2361,35 @@ function openShareLinkResultModal(link) {
                 ${window.SVUI ? window.SVUI.buildConfettiBurstHtml() : ""}
                 <svg class="check-draw-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17 4 12"/></svg>
             </div>
-            <h4 style="margin:12px 0 4px;font-family:var(--font-display);font-size:18px;">Ready to share securely</h4>
-            <p class="mono" style="margin:0 0 10px;color:var(--text-secondary);font-size:12px;">${escapeHtml(link.fileName)}</p>
+            <h4 style="margin:12px 0 4px;font-family:var(--font-display);font-size:18px;">${hasRawUrl ? "Ready to share securely" : "Share link active"}</h4>
+            <p class="mono" style="margin:0 0 10px;color:var(--text-secondary);font-size:12px;">${escapeHtml(resolvedLink.fileName)}</p>
             <div id="modalCountdownChip" class="countdown-chip">
                 ${ringSvg}
                 <span id="modalCountdownText">${escapeHtml(ring.label)}</span>
             </div>
         </div>
 
+        ${hasRawUrl ? `
         <div class="share-link-reveal" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--border);">
-            <div class="qr-svg-wrap">${link.qrSvg || ""}</div>
+            <div class="qr-svg-wrap">${resolvedLink.qrSvg || ""}</div>
             <div style="flex:1 1 220px;min-width:0;">
                 <label class="sv-label" for="generatedShareUrlInput">Share Link (Zero-Plaintext Guarded)</label>
-                <input id="generatedShareUrlInput" class="sv-input mono" type="text" readonly value="${escapeHtml(link.shareUrl)}">
+                <input id="generatedShareUrlInput" class="sv-input mono" type="text" readonly value="${escapeHtml(resolvedLink.shareUrl)}">
                 <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
                     <button type="button" class="button button-primary button-sm" id="copyShareUrlBtn">Copy Link</button>
                     ${note ? `<button type="button" class="button button-accent button-sm" id="copyInviteBtn">Copy Link + Note</button>` : ""}
-                    <a href="${escapeHtml(link.shareUrl)}" target="_blank" rel="noopener noreferrer" class="button button-secondary button-sm">Open Download Page</a>
+                    <a href="${escapeHtml(resolvedLink.shareUrl)}" target="_blank" rel="noopener noreferrer" class="button button-secondary button-sm">Open Download Page</a>
                 </div>
             </div>
-        </div>
+        </div>` : `
+        <div style="padding-top:12px;border-top:1px solid var(--border);color:var(--text-secondary);font-size:12px;line-height:1.55;">
+            For security, SecureVault only stores a SHA-256 hash of public share tokens on the server. The full URL and QR code are shown only at creation time. Create a new link in <strong>Send &amp; Upload</strong> if you need a fresh QR code or URL.
+        </div>`}
     `);
 
-    if (link.expiresAt && window.SVUI) {
+    if (resolvedLink.expiresAt && window.SVUI) {
         modalCountdownTimer = setInterval(() => {
-            const c = window.SVUI.formatCountdownRing(link.expiresAt, link.createdAt);
+            const c = window.SVUI.formatCountdownRing(resolvedLink.expiresAt, resolvedLink.createdAt);
             const chip = document.getElementById("modalCountdownChip");
             if (!chip) return;
             chip.innerHTML = `${window.SVUI.buildCountdownRingSvg(c.pct, c.expired)}<span>${escapeHtml(c.label)}</span>`;
@@ -2373,36 +2397,38 @@ function openShareLinkResultModal(link) {
     }
 
     const copyBtn = document.getElementById("copyShareUrlBtn");
-    copyBtn.addEventListener("click", () => {
-        const inp = document.getElementById("generatedShareUrlInput");
-        const markCopied = () => {
-            copyBtn.innerHTML = `${window.SVUI ? window.SVUI.icon("check") : "\u2713"} Copied`;
-            copyBtn.classList.remove("button-primary");
-            copyBtn.classList.add("button-accent");
-            showToast("Secure link copied to clipboard.");
-            setTimeout(() => {
-                if (document.contains(copyBtn)) {
-                    copyBtn.textContent = "Copy Link";
-                    copyBtn.classList.remove("button-accent");
-                    copyBtn.classList.add("button-primary");
-                }
-            }, 2000);
-        };
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(inp.value).then(markCopied).catch(() => {
+    if (copyBtn) {
+        copyBtn.addEventListener("click", () => {
+            const inp = document.getElementById("generatedShareUrlInput");
+            const markCopied = () => {
+                copyBtn.innerHTML = `${window.SVUI ? window.SVUI.icon("check") : "\u2713"} Copied`;
+                copyBtn.classList.remove("button-primary");
+                copyBtn.classList.add("button-accent");
+                showToast("Secure link copied to clipboard.");
+                setTimeout(() => {
+                    if (document.contains(copyBtn)) {
+                        copyBtn.textContent = "Copy Link";
+                        copyBtn.classList.remove("button-accent");
+                        copyBtn.classList.add("button-primary");
+                    }
+                }, 2000);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(inp.value).then(markCopied).catch(() => {
+                    try { inp.select(); document.execCommand("copy"); } catch (_) {}
+                    markCopied();
+                });
+            } else {
                 try { inp.select(); document.execCommand("copy"); } catch (_) {}
                 markCopied();
-            });
-        } else {
-            try { inp.select(); document.execCommand("copy"); } catch (_) {}
-            markCopied();
-        }
-    });
+            }
+        });
+    }
 
     const inviteBtn = document.getElementById("copyInviteBtn");
     if (inviteBtn) {
         inviteBtn.addEventListener("click", () => {
-            const text = `${note}\n\nSecureVault Link: ${link.shareUrl}`;
+            const text = `${note}\n\nSecureVault Link: ${resolvedLink.shareUrl}`;
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(text).then(() => showToast("Invite message + link copied.")).catch(() => showToast("Copy failed; use input above.", "warn"));
             }
@@ -2702,7 +2728,7 @@ async function loadNotificationsDropdown() {
             apiJson("/api/notifications"),
             apiJson("/api/notifications/unread-count")
         ]);
-        const unread = countRes.unreadCount || 0;
+        const unread = countRes.count ?? countRes.unreadCount ?? 0;
         const badge = document.getElementById("notificationCount");
         const sideBadge = document.getElementById("sidebarNotifBadge");
         badge.textContent = unread > 99 ? "99+" : unread;

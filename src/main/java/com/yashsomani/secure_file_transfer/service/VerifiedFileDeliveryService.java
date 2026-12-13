@@ -82,6 +82,7 @@ public class VerifiedFileDeliveryService {
             throw e;
         }
 
+        long decryptedSize = Files.size(tempDecrypted);
         MediaType contentType = parseContentType(metadata.getContentType());
         ContentDisposition disposition = ContentDisposition.attachment()
                 .filename(metadata.getOriginalFilename(), StandardCharsets.UTF_8)
@@ -110,6 +111,8 @@ public class VerifiedFileDeliveryService {
 
         return ResponseEntity.ok()
                 .contentType(contentType)
+                .contentLength(decryptedSize)
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .header("X-Content-Type-Options", "nosniff")
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
                 .body(streamingBody);

@@ -6,6 +6,7 @@ import com.yashsomani.secure_file_transfer.dto.PageResponse;
 import com.yashsomani.secure_file_transfer.dto.SecurityLogResponse;
 import com.yashsomani.secure_file_transfer.service.FileService;
 import com.yashsomani.secure_file_transfer.service.FileValidationService;
+import com.yashsomani.secure_file_transfer.service.MalwareScanService;
 import com.yashsomani.secure_file_transfer.service.SecurityLogService;
 
 import org.springframework.http.ResponseEntity;
@@ -24,14 +25,17 @@ public class FileController {
 
     private final FileService fileService;
     private final FileValidationService validationService;
+    private final MalwareScanService malwareScanService;
     private final SecurityLogService securityLogService;
 
     public FileController(
             FileService fileService,
             FileValidationService validationService,
+            MalwareScanService malwareScanService,
             SecurityLogService securityLogService) {
         this.fileService = fileService;
         this.validationService = validationService;
+        this.malwareScanService = malwareScanService;
         this.securityLogService = securityLogService;
     }
 
@@ -90,6 +94,9 @@ public class FileController {
             @RequestParam("file") MultipartFile file,
             Authentication authentication) throws Exception {
         validationService.validateUpload(file);
+        try (var in = file.getInputStream()) {
+            malwareScanService.scanInputStream(in);
+        }
         return ResponseEntity.ok(fileService.uploadNewVersion(fileId, file, authentication.getName()));
     }
 

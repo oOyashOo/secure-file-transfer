@@ -160,34 +160,39 @@ public class FileService {
         User owner = getUser(ownerEmail);
         String safeSort = ALLOWED_SORT_FIELDS.contains(sortBy) ? sortBy : "uploadedAt";
         Sort.Direction direction = "asc".equalsIgnoreCase(sortDir) ? Sort.Direction.ASC : Sort.Direction.DESC;
-        PageRequest pageable = PageRequest.of(
-                Math.max(0, page),
-                Math.min(100, Math.max(1, size)),
-                Sort.by(direction, safeSort)
-        );
+        Sort sort = Sort.by(direction, safeSort);
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(100, Math.max(1, size));
+        PageRequest pageable = PageRequest.of(safePage, safeSize, sort);
 
         String cleanQuery = (query != null && !query.isBlank()) ? query.trim() : null;
-        Page<FileMetadata> pageResult = fileRepository.searchFiles(
-                owner, includeDeleted, cleanQuery, folderId, fromDate, toDate, pageable);
-
         if (typeCategory == null || typeCategory.isBlank() || "ALL".equalsIgnoreCase(typeCategory)) {
+            Page<FileMetadata> pageResult = fileRepository.searchFiles(
+                    owner, includeDeleted, cleanQuery, folderId, fromDate, toDate, pageable);
             return PageResponse.from(pageResult.map(FileMetadataResponse::from));
         }
 
         String cat = typeCategory.trim().toUpperCase(Locale.ROOT);
-        List<FileMetadataResponse> filtered = pageResult.getContent().stream()
+        List<FileMetadataResponse> allFiltered = fileRepository.searchAllFiles(
+                        owner, includeDeleted, cleanQuery, folderId, fromDate, toDate, sort)
+                .stream()
                 .filter(f -> matchesTypeCategory(f, cat))
                 .map(FileMetadataResponse::from)
                 .toList();
 
+        int total = allFiltered.size();
+        int fromIndex = Math.min(safePage * safeSize, total);
+        int toIndex = Math.min(fromIndex + safeSize, total);
+        int totalPages = total == 0 ? 0 : (int) Math.ceil((double) total / safeSize);
+
         return new PageResponse<>(
-                filtered,
-                pageResult.getNumber(),
-                pageResult.getSize(),
-                pageResult.getTotalElements(),
-                pageResult.getTotalPages(),
-                pageResult.hasNext(),
-                pageResult.hasPrevious()
+                allFiltered.subList(fromIndex, toIndex),
+                safePage,
+                safeSize,
+                total,
+                totalPages,
+                toIndex < total,
+                safePage > 0
         );
     }
 
@@ -407,8 +412,11 @@ public class FileService {
 
     @Transactional
     public void recordDownload(FileMetadata file) {
+        if (file == null || file.getId() == null) {
+            return;
+        }
         file.incrementDownloadCount();
-        fileRepository.save(file);
+        fileRepository.incrementDownloadCountById(file.getId());
     }
 
     private boolean matchesTypeCategory(FileMetadata file, String cat) {
@@ -420,6 +428,8 @@ public class FileService {
                     || ct.contains("spreadsheet") || name.matches(".*\\.(pdf|doc|docx|xls|xlsx|ppt|pptx)$");
             case "TEXT", "CODE" -> ct.startsWith("text/") || ct.contains("json") || ct.contains("xml")
                     || name.matches(".*\\.(txt|md|json|csv|log|xml|yaml|yml|java|py|js|ts|css|html|sql)$");
+            case "ARCHIVE", "ARCHIVES" -> ct.contains("zip") || ct.contains("tar") || ct.contains("gzip")
+                    || ct.contains("compressed") || name.matches(".*\\.(zip|tar|gz|7z|rar)$");
             default -> true;
         };
     }

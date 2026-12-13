@@ -9,6 +9,7 @@ spring:
     password: ${DB_PASSWORD:CHANGE_ME}
 
 app:
+  public-base-url: ${PUBLIC_BASE_URL:}
   encryption:
     master-key: ${APP_ENCRYPTION_MASTER_KEY:CHANGE_ME}
   security:

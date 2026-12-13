@@ -252,6 +252,26 @@ public class FileEncryptionService {
         return keyStorageProvider.getActiveKekVersion();
     }
 
+    /**
+     * Verifies both the encrypted object file and its decryption key exist on disk
+     * before committing download quota or opening a download stream.
+     */
+    public void verifyArtifactAvailable(String encryptedFileName, String keyVersion) {
+        if (encryptedFileName == null || encryptedFileName.isBlank()) {
+            throw new java.util.NoSuchElementException("Encrypted file payload is missing.");
+        }
+        try {
+            resolveEncryptedPath(encryptedFileName);
+            if (!keyStorageProvider.keyExists(keyVersion)) {
+                throw new java.util.NoSuchElementException("Decryption key is unavailable on server storage.");
+            }
+        } catch (java.util.NoSuchElementException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new java.util.NoSuchElementException("Encrypted file payload is unavailable on server storage.");
+        }
+    }
+
     private Path resolveEncryptedPath(String encryptedFileName) throws IOException {
         String safeName = Paths.get(encryptedFileName).getFileName().toString();
         Path encryptedPath = encryptedDirectory.resolve(safeName).normalize();

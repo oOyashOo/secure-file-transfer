@@ -1298,7 +1298,7 @@
 
     const syncActive = () => {
       const isUpload = window.location.pathname.endsWith("/upload.html") || window.location.pathname === "/";
-      const currentHash = (window.location.hash || "#dashboard").replace(/^#/, "");
+      const currentHash = (window.location.hash || "#dashboard").replace(/^#/, "").split("?")[0];
       const activeKey = isUpload
         ? (btns[currentHash] ? currentHash : "more")
         : "more";

@@ -130,14 +130,15 @@ public class TwoFactorController {
     @PostMapping("/recovery-codes/regenerate")
     @Transactional
     public ResponseEntity<Map<String, Object>> regenerateRecoveryCodes(
-            @RequestParam String password,
+            @RequestParam(required = false, defaultValue = "") String password,
             @RequestParam String otp,
             Authentication authentication) {
         User user = getUser(authentication.getName());
         if (!user.isTwoFactorEnabled()) {
             throw new IllegalArgumentException("Two-factor authentication is not enabled.");
         }
-        if (!passwordEncoder.matches(password, user.getPassword())) {
+        if (!"GOOGLE".equalsIgnoreCase(user.getAuthProvider())
+                && !passwordEncoder.matches(password, user.getPassword())) {
             throw new IllegalArgumentException("Incorrect password.");
         }
         String rawSecret = secretEncryptionService.decryptSecret(user.getTwoFactorSecret());
@@ -162,7 +163,7 @@ public class TwoFactorController {
     @PostMapping("/disable")
     @Transactional
     public ResponseEntity<Map<String, Object>> disableTwoFactor(
-            @RequestParam String password,
+            @RequestParam(required = false, defaultValue = "") String password,
             @RequestParam String otp,
             Authentication authentication) {
         User user = getUser(authentication.getName());
