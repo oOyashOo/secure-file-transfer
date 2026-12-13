@@ -1744,13 +1744,28 @@ async function openVersionsModal(fileId, filename) {
         openCustomModal(`Versions: ${filename}`, `
             <div id="versionsModalList" class="timeline-list">${rows}</div>
             <div style="border-top:1px solid var(--border);padding-top:12px;">
-                <label class="sv-label" for="newVersionFileInput">Upload New Encrypted Version</label>
-                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                    <input id="newVersionFileInput" type="file" style="flex:1;color:var(--text-secondary);font-size:12px;">
+                <label class="sv-label" for="newVersionPickBtn">Upload New Encrypted Version</label>
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                    <div class="sv-file-picker" style="flex:1 1 220px;">
+                        <input id="newVersionFileInput" type="file" class="file-picker">
+                        <button type="button" id="newVersionPickBtn" class="sv-file-trigger" aria-label="Choose new encrypted version file">
+                            <span class="sv-file-badge">Choose File</span>
+                            <span id="newVersionFileName" class="sv-file-name">No file selected</span>
+                        </button>
+                    </div>
                     <button type="button" class="button button-primary button-sm" id="uploadNewVersionBtn">Upload Version</button>
                 </div>
             </div>
         `, "");
+        const verInput = document.getElementById("newVersionFileInput");
+        const verPickBtn = document.getElementById("newVersionPickBtn");
+        const verNameEl = document.getElementById("newVersionFileName");
+        verPickBtn.addEventListener("click", () => verInput.click());
+        verInput.addEventListener("change", () => {
+            const chosen = verInput.files && verInput.files[0];
+            verNameEl.textContent = chosen ? chosen.name : "No file selected";
+            verNameEl.classList.toggle("has-file", Boolean(chosen));
+        });
         document.getElementById("uploadNewVersionBtn").addEventListener("click", () => uploadNewVersion(fileId));
         document.getElementById("versionsModalList").addEventListener("click", (e) => {
             const btn = e.target.closest("[data-restore-version]");
@@ -1839,11 +1854,23 @@ async function previewFile(id, fileName, contentType, isShared = false) {
     if (window.SVUI) releasePreviewTrap = window.SVUI.trapFocus(modal.querySelector(".preview-dialog"));
 
     const endpoint = isShared ? `/api/files/shares/${id}/preview` : `/api/files/${id}/preview`;
+    const metaEl = document.getElementById("previewFileMeta");
     try {
         const res = await fetch(endpoint, { credentials: "same-origin" });
-        if (!res.ok) throw new Error((await res.text()) || "Preview unavailable (" + res.status + ").");
+        if (!res.ok) {
+            if (res.status === 415) {
+                metaEl.textContent = `${contentType || "Binary file"} · Inline preview not supported`;
+                throw new Error("Inline preview supports PDFs, images, text/code, and video/audio up to 25 MB.");
+            }
+            if (res.status === 413) {
+                metaEl.textContent = `${contentType || "Large file"} · Exceeds 25 MB preview limit`;
+                throw new Error("This file exceeds the 25 MB inline preview limit. Use Download to open it locally.");
+            }
+            metaEl.textContent = `${contentType || "File"} · Preview unavailable`;
+            throw new Error((await res.text()) || "Preview unavailable (" + res.status + ").");
+        }
         const detectedType = (res.headers.get("Content-Type") || contentType || "").toLowerCase();
-        document.getElementById("previewFileMeta").textContent = detectedType;
+        metaEl.textContent = detectedType;
 
         if (activePreviewUrl) { URL.revokeObjectURL(activePreviewUrl); activePreviewUrl = null; }
 
@@ -1854,6 +1881,23 @@ async function previewFile(id, fileName, contentType, isShared = false) {
             img.src = activePreviewUrl;
             img.alt = fileName || "Preview";
             content.replaceChildren(img);
+        } else if (detectedType.startsWith("video/")) {
+            const blob = await res.blob();
+            activePreviewUrl = URL.createObjectURL(blob);
+            const video = document.createElement("video");
+            video.src = activePreviewUrl;
+            video.controls = true;
+            video.playsInline = true;
+            video.preload = "metadata";
+            content.replaceChildren(video);
+        } else if (detectedType.startsWith("audio/")) {
+            const blob = await res.blob();
+            activePreviewUrl = URL.createObjectURL(blob);
+            const audio = document.createElement("audio");
+            audio.src = activePreviewUrl;
+            audio.controls = true;
+            audio.preload = "metadata";
+            content.replaceChildren(audio);
         } else if (detectedType === "application/pdf") {
             const blob = await res.blob();
             activePreviewUrl = URL.createObjectURL(blob);
@@ -1868,13 +1912,24 @@ async function previewFile(id, fileName, contentType, isShared = false) {
             pre.textContent = txt;
             content.replaceChildren(pre);
         } else {
-            content.innerHTML = `<div class="preview-status-msg">Preview unavailable for this binary type. Use Download instead.</div>`;
+            throw new Error("Inline preview unavailable for this file type.");
         }
     } catch (err) {
-        const msgDiv = document.createElement("div");
-        msgDiv.className = "preview-status-msg";
-        msgDiv.textContent = err.message;
-        content.replaceChildren(msgDiv);
+        const stack = document.createElement("div");
+        stack.className = "preview-status-stack";
+        const p = document.createElement("p");
+        p.style.margin = "0";
+        p.textContent = err.message;
+        stack.appendChild(p);
+        if (!isShared) {
+            const dlBtn = document.createElement("button");
+            dlBtn.type = "button";
+            dlBtn.className = "button button-primary button-sm";
+            dlBtn.textContent = "Download File";
+            dlBtn.addEventListener("click", () => downloadFile(id, fileName, false));
+            stack.appendChild(dlBtn);
+        }
+        content.replaceChildren(stack);
     }
 }
 

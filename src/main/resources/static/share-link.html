@@ -209,7 +209,8 @@ previewBtn.addEventListener("click", async () => {
         if (linkMeta && linkMeta.passwordProtected) headers["X-Share-Password"] = passwordInput.value;
         const res = await fetch(`/api/share-links/public/${encodeURIComponent(token)}/preview`, { headers });
         if (!res.ok) {
-            if (res.status === 415) throw new Error("Inline preview supports PDF, images, and text files.");
+            if (res.status === 415) throw new Error("Inline preview supports PDFs, images, text/code, and video/audio up to 25 MB.");
+            if (res.status === 413) throw new Error("This file exceeds the 25 MB inline preview limit. Use Download instead.");
             if (res.status === 403) { showError("Incorrect link password.", true); return; }
             if (res.status === 410) throw new Error("This share link has expired or reached its download limit.");
             throw new Error("Unable to preview file.");
@@ -228,6 +229,19 @@ previewBtn.addEventListener("click", async () => {
                 iframe.src = activePreviewBlobUrl;
                 iframe.title = "Shared PDF preview";
                 previewBox.appendChild(iframe);
+            } else if (ct.startsWith("video/")) {
+                const video = document.createElement("video");
+                video.src = activePreviewBlobUrl;
+                video.controls = true;
+                video.playsInline = true;
+                video.preload = "metadata";
+                previewBox.appendChild(video);
+            } else if (ct.startsWith("audio/")) {
+                const audio = document.createElement("audio");
+                audio.src = activePreviewBlobUrl;
+                audio.controls = true;
+                audio.preload = "metadata";
+                previewBox.appendChild(audio);
             } else {
                 const img = document.createElement("img");
                 img.src = activePreviewBlobUrl;

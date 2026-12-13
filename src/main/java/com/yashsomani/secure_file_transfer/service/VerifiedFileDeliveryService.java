@@ -38,6 +38,10 @@ public class VerifiedFileDeliveryService {
             "java", "py", "js", "ts", "css", "html", "sql", "properties", "sh", "bat");
     private static final Set<String> PREVIEW_IMAGE_EXTENSIONS = Set.of(
             "png", "jpg", "jpeg", "gif", "webp", "bmp");
+    private static final Set<String> PREVIEW_VIDEO_TYPES = Set.of(
+            "video/mp4", "video/webm", "video/ogg", "video/quicktime");
+    private static final Set<String> PREVIEW_AUDIO_TYPES = Set.of(
+            "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/ogg", "audio/mp4", "audio/webm");
 
     private final FileEncryptionService encryptionService;
     private final FileService fileService;
@@ -218,6 +222,33 @@ public class VerifiedFileDeliveryService {
         }
         if (ct.startsWith("text/") || PREVIEW_TEXT_TYPES.contains(ct) || PREVIEW_TEXT_EXTENSIONS.contains(ext)) {
             return new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8);
+        }
+        if (PREVIEW_VIDEO_TYPES.contains(ct)) {
+            return "video/quicktime".equals(ct) ? MediaType.valueOf("video/mp4") : MediaType.parseMediaType(ct);
+        }
+        if ("mp4".equals(ext) || "mov".equals(ext)) {
+            return MediaType.valueOf("video/mp4");
+        }
+        if ("webm".equals(ext)) {
+            return MediaType.valueOf("video/webm");
+        }
+        if ("ogv".equals(ext)) {
+            return MediaType.valueOf("video/ogg");
+        }
+        if (PREVIEW_AUDIO_TYPES.contains(ct)) {
+            return "audio/mp3".equals(ct) ? MediaType.valueOf("audio/mpeg") : MediaType.parseMediaType(ct);
+        }
+        if ("mp3".equals(ext)) {
+            return MediaType.valueOf("audio/mpeg");
+        }
+        if ("wav".equals(ext)) {
+            return MediaType.valueOf("audio/wav");
+        }
+        if ("ogg".equals(ext)) {
+            return MediaType.valueOf("audio/ogg");
+        }
+        if ("m4a".equals(ext)) {
+            return MediaType.valueOf("audio/mp4");
         }
         return null;
     }
