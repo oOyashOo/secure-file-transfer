@@ -211,13 +211,20 @@
       const pct = Math.max(0, Math.min(1, y / cachedMaxScroll));
       bar.style.transform = `translateZ(0) scaleX(${pct.toFixed(4)})`;
 
+      const bottomNav = document.getElementById("mobileBottomNav");
+      const scrollingDown = y > 120 && y > lastY + 4 && !document.body.classList.contains("drawer-open");
+      const scrollingUp = y < lastY - 3 || y <= 60;
       if (nav) {
         nav.classList.toggle("nav-scrolled", y > 18);
-        if (y > 120 && y > lastY + 4 && !document.body.classList.contains("drawer-open")) {
+        if (scrollingDown) {
           nav.classList.add("nav-hidden");
-        } else if (y < lastY - 3 || y <= 60) {
+        } else if (scrollingUp) {
           nav.classList.remove("nav-hidden");
         }
+      }
+      if (bottomNav) {
+        if (scrollingDown) bottomNav.classList.add("nav-hidden");
+        else if (scrollingUp) bottomNav.classList.remove("nav-hidden");
       }
       lastY = y;
     }
@@ -374,7 +381,8 @@
 
   /* ===== Unified Card Effects (.glow-card tilt + spotlight via rAF), Magnetic CTA & Ripples ===== */
   function bindInteractiveCardsAndButtons(root = document) {
-    const canTilt = isFinePointer() && !prefersReducedMotion();
+    if (!isFinePointer() || prefersReducedMotion()) return;
+    const canTilt = true;
 
     root.querySelectorAll(".glow-card, .glass-card, .content-card, .feature-card, .step-card, .stat-card, .file-card").forEach((card) => {
       if (card.dataset.spotlightBound) return;
@@ -1073,17 +1081,29 @@
           return item;
         });
 
+        let backdropEl = null;
+        const isSheet = window.innerWidth <= 640;
+        if (isSheet) {
+          backdropEl = document.createElement("div");
+          backdropEl.className = "sv-select-backdrop";
+          backdropEl.addEventListener("click", () => closeOpenSelect(true));
+          document.body.appendChild(backdropEl);
+          menu.classList.add("sv-select-sheet");
+        }
+
         document.body.appendChild(menu);
-        const rect = trigger.getBoundingClientRect();
-        const estHeight = Math.min(256, options.length * 38 + 14);
-        const spaceBelow = window.innerHeight - rect.bottom - 10;
-        const openUp = spaceBelow < estHeight && rect.top > spaceBelow;
-        menu.style.left = Math.max(8, Math.min(window.innerWidth - rect.width - 8, rect.left)) + "px";
-        menu.style.width = Math.max(rect.width, 160) + "px";
-        if (openUp) {
-          menu.style.bottom = (window.innerHeight - rect.top + 6) + "px";
-        } else {
-          menu.style.top = (rect.bottom + 6) + "px";
+        if (!isSheet) {
+          const rect = trigger.getBoundingClientRect();
+          const estHeight = Math.min(256, options.length * 38 + 14);
+          const spaceBelow = window.innerHeight - rect.bottom - 10;
+          const openUp = spaceBelow < estHeight && rect.top > spaceBelow;
+          menu.style.left = Math.max(8, Math.min(window.innerWidth - rect.width - 8, rect.left)) + "px";
+          menu.style.width = Math.max(rect.width, 160) + "px";
+          if (openUp) {
+            menu.style.bottom = (window.innerHeight - rect.top + 6) + "px";
+          } else {
+            menu.style.top = (rect.bottom + 6) + "px";
+          }
         }
 
         trigger.setAttribute("aria-expanded", "true");
@@ -1126,6 +1146,7 @@
           menu,
           trigger,
           cleanup: () => {
+            if (backdropEl) backdropEl.remove();
             document.removeEventListener("pointerdown", onOutside);
             document.removeEventListener("keydown", onKey);
             window.removeEventListener("scroll", onViewportChange, { capture: true });
@@ -1150,6 +1171,157 @@
     });
   }
 
+  /* ===== Mobile Off-Canvas Swipe & Bottom Navigation Bar (workspace <= 640px) ===== */
+  function initDrawerSwipe() {
+    const bindSwipe = (drawer, direction, closeFn) => {
+      if (!drawer) return;
+      let startX = 0;
+      let startY = 0;
+      let tracking = false;
+      drawer.addEventListener("touchstart", (e) => {
+        if (!drawer.classList.contains("open") || !e.touches || e.touches.length !== 1) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        tracking = true;
+      }, { passive: true });
+      drawer.addEventListener("touchend", (e) => {
+        if (!tracking || !e.changedTouches || !e.changedTouches.length) return;
+        tracking = false;
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = e.changedTouches[0].clientY - startY;
+        if (Math.abs(dx) > 54 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+          if ((direction === "left" && dx < 0) || (direction === "right" && dx > 0)) {
+            closeFn();
+          }
+        }
+      }, { passive: true });
+    };
+
+    bindSwipe(document.getElementById("appSidebar"), "left", () => {
+      if (typeof window.closeMobileSidebar === "function") {
+        window.closeMobileSidebar();
+      } else {
+        document.getElementById("appSidebar")?.classList.remove("open");
+        document.getElementById("sidebarOverlay")?.classList.remove("open");
+        document.getElementById("mobileMenuBtn")?.setAttribute("aria-expanded", "false");
+        document.body.classList.remove("drawer-open");
+      }
+    });
+
+    bindSwipe(document.getElementById("landingDrawer"), "right", () => {
+      if (typeof window.closeDrawer === "function") {
+        window.closeDrawer();
+      } else {
+        document.getElementById("landingDrawer")?.classList.remove("open");
+        document.getElementById("landingOverlay")?.classList.remove("open");
+        document.getElementById("landingMenuBtn")?.setAttribute("aria-expanded", "false");
+        document.body.classList.remove("drawer-open");
+      }
+    });
+  }
+
+  function initMobileBottomNav() {
+    if (!document.body.classList.contains("workspace-page")) return;
+
+    // Surface Quick Actions inside the mobile drawer since topbar Actions pill moves out on phones
+    const sidebarBottom = document.querySelector(".sidebar-bottom");
+    if (sidebarBottom && !sidebarBottom.querySelector(".sidebar-cmd-btn")) {
+      const cmdBtn = document.createElement("button");
+      cmdBtn.type = "button";
+      cmdBtn.className = "sidebar-cmd-btn";
+      cmdBtn.innerHTML = `${icon("zap")}<span>Quick Actions</span>`;
+      cmdBtn.addEventListener("click", () => {
+        if (typeof window.closeMobileSidebar === "function") window.closeMobileSidebar();
+        else {
+          document.getElementById("appSidebar")?.classList.remove("open");
+          document.getElementById("sidebarOverlay")?.classList.remove("open");
+          document.getElementById("mobileMenuBtn")?.setAttribute("aria-expanded", "false");
+          document.body.classList.remove("drawer-open");
+        }
+        openCommandPalette();
+      });
+      sidebarBottom.prepend(cmdBtn);
+    }
+
+    if (document.getElementById("mobileBottomNav")) return;
+
+    const nav = document.createElement("nav");
+    nav.id = "mobileBottomNav";
+    nav.className = "mobile-bottom-nav";
+    nav.setAttribute("aria-label", "Mobile Bottom Navigation");
+
+    const items = [
+      { key: "dashboard", label: "Home", icon: "grid", href: "/upload.html#dashboard", view: "dashboard" },
+      { key: "upload", label: "Send", icon: "upload", href: "/upload.html#upload", view: "upload" },
+      { key: "my-files", label: "Vault", icon: "folder", href: "/upload.html#my-files", view: "my-files" },
+      { key: "shared-with-me", label: "Shared", icon: "share", href: "/upload.html#shared-with-me", view: "shared-with-me" },
+      { key: "more", label: "More", icon: "settings", isMore: true }
+    ];
+
+    const btns = {};
+    items.forEach((it) => {
+      if (it.isMore) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "mobile-bottom-item";
+        b.setAttribute("aria-label", "Open more destinations menu");
+        b.innerHTML = `<span class="sv-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg></span><span>More</span>`;
+        b.addEventListener("click", () => {
+          if (typeof window.openMobileSidebar === "function") window.openMobileSidebar();
+          else {
+            document.getElementById("appSidebar")?.classList.add("open");
+            document.getElementById("sidebarOverlay")?.classList.add("open");
+            document.getElementById("mobileMenuBtn")?.setAttribute("aria-expanded", "true");
+            document.body.classList.add("drawer-open");
+          }
+        });
+        btns[it.key] = b;
+        nav.appendChild(b);
+        return;
+      }
+
+      const a = document.createElement("a");
+      a.href = it.href;
+      a.className = "mobile-bottom-item";
+      a.innerHTML = `${icon(it.icon)}<span>${it.label}</span>`;
+      a.addEventListener("click", (e) => {
+        if (typeof window.openView === "function" && window.location.pathname.endsWith("/upload.html")) {
+          e.preventDefault();
+          window.openView(it.view);
+        }
+      });
+      btns[it.key] = a;
+      nav.appendChild(a);
+    });
+
+    document.body.appendChild(nav);
+
+    const syncActive = () => {
+      const isUpload = window.location.pathname.endsWith("/upload.html") || window.location.pathname === "/";
+      const currentHash = (window.location.hash || "#dashboard").replace(/^#/, "");
+      const activeKey = isUpload
+        ? (btns[currentHash] ? currentHash : "more")
+        : "more";
+      Object.entries(btns).forEach(([k, el]) => {
+        const on = k === activeKey;
+        el.classList.toggle("active", on);
+        if (on && el.tagName === "A") el.setAttribute("aria-current", "page");
+        else el.removeAttribute("aria-current");
+      });
+    };
+
+    syncActive();
+    window.addEventListener("hashchange", syncActive);
+    window.addEventListener("popstate", syncActive);
+    document.querySelectorAll(".nav-link[data-view]").forEach((l) => {
+      l.addEventListener("click", () => requestAnimationFrame(syncActive));
+    });
+    const moTarget = document.getElementById("pageTitle");
+    if (moTarget && "MutationObserver" in window) {
+      new MutationObserver(syncActive).observe(moTarget, { childList: true, characterData: true, subtree: true });
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     applyTheme(getCurrentTheme());
     mountThemeToggles(document);
@@ -1165,6 +1337,8 @@
     initCustomSelects(document);
     initScrollReveal();
     initCommandPaletteShortcut();
+    initDrawerSwipe();
+    initMobileBottomNav();
   });
 
   window.SVUI = {
