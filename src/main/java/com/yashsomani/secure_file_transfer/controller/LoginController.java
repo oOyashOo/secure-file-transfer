@@ -216,11 +216,27 @@ public class LoginController {
                     .body("2FA challenge is invalid. Please sign in again.");
         }
 
-        String rawSecret = secretEncryptionService.decryptSecret(user.getTwoFactorSecret());
-        boolean totpValid = totpService.verifyCode(rawSecret, otp);
+        boolean totpValid = false;
+        boolean secretDecryptionFailed = false;
+        try {
+            String rawSecret = secretEncryptionService.decryptSecret(user.getTwoFactorSecret());
+            totpValid = totpService.verifyCode(rawSecret, otp);
+        } catch (RuntimeException ex) {
+            secretDecryptionFailed = true;
+        }
         boolean recoveryValid = !totpValid && accountSecurityService.consumeRecoveryCode(user, otp);
 
         if (!totpValid && !recoveryValid) {
+            if (secretDecryptionFailed) {
+                securityLogService.logActivity(
+                        user.getEmail(),
+                        "TWO_FA_FAILED",
+                        "2FA secret key unavailable after server key reset; recovery code required",
+                        "FAILED"
+                );
+                return ResponseEntity.badRequest().body(
+                        "2FA key is unavailable after a server restart. Enter one of your 8-character recovery codes to sign in.");
+            }
             session.setAttribute(PENDING_2FA_ATTEMPTS, attemptCount + 1);
             securityLogService.logActivity(
                     user.getEmail(),

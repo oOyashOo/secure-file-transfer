@@ -171,13 +171,20 @@ public class TwoFactorController {
             throw new IllegalArgumentException("Two-factor authentication is already disabled.");
         }
 
-        if (!passwordEncoder.matches(password, user.getPassword())) {
+        if (!"GOOGLE".equalsIgnoreCase(user.getAuthProvider())
+                && !passwordEncoder.matches(password, user.getPassword())) {
             throw new IllegalArgumentException("Incorrect password.");
         }
 
-        String rawSecret = secretEncryptionService.decryptSecret(user.getTwoFactorSecret());
-        if (!totpService.verifyCode(rawSecret, otp)) {
-            throw new IllegalArgumentException("Invalid 6-digit OTP code.");
+        boolean verified = false;
+        try {
+            String rawSecret = secretEncryptionService.decryptSecret(user.getTwoFactorSecret());
+            verified = totpService.verifyCode(rawSecret, otp);
+        } catch (RuntimeException ignored) {
+            verified = false;
+        }
+        if (!verified && !accountSecurityService.consumeRecoveryCode(user, otp)) {
+            throw new IllegalArgumentException("Invalid 6-digit OTP or recovery code.");
         }
 
         user.setTwoFactorEnabled(false);

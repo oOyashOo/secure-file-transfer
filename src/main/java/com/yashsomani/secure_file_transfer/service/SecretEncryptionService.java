@@ -1,14 +1,18 @@
 package com.yashsomani.secure_file_transfer.service;
 
 import com.yashsomani.secure_file_transfer.security.KeyStorageProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
 
@@ -25,10 +29,19 @@ public class SecretEncryptionService {
     private static final int TAG_BITS = 128;
 
     private final KeyStorageProvider keyStorageProvider;
+    private final String masterKey;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public SecretEncryptionService(KeyStorageProvider keyStorageProvider) {
+        this(keyStorageProvider, "");
+    }
+
+    @Autowired
+    public SecretEncryptionService(
+            KeyStorageProvider keyStorageProvider,
+            @Value("${app.encryption.master-key:}") String masterKey) {
         this.keyStorageProvider = keyStorageProvider;
+        this.masterKey = masterKey == null ? "" : masterKey.trim();
     }
 
     public String encryptSecret(String plaintext) {
@@ -72,7 +85,7 @@ public class SecretEncryptionService {
             System.arraycopy(combined, 0, nonce, 0, NONCE_LENGTH);
             System.arraycopy(combined, NONCE_LENGTH, cipherBytes, 0, cipherBytes.length);
 
-            SecretKey key = keyStorageProvider.loadKey(KEY_VERSION);
+            SecretKey key = loadTotpKeyForDecrypt();
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, nonce));
             byte[] plaintext = cipher.doFinal(cipherBytes);
@@ -82,9 +95,24 @@ public class SecretEncryptionService {
         }
     }
 
+    private SecretKey loadTotpKeyForDecrypt() throws Exception {
+        if (keyStorageProvider.keyExists(KEY_VERSION)) {
+            return keyStorageProvider.loadKey(KEY_VERSION);
+        }
+        SecretKey envKey = deriveEnvMasterKeyIfConfigured();
+        if (envKey != null) {
+            return envKey;
+        }
+        return keyStorageProvider.loadKey(KEY_VERSION);
+    }
+
     private SecretKey loadOrCreateTotpKey() throws Exception {
         if (keyStorageProvider.keyExists(KEY_VERSION)) {
             return keyStorageProvider.loadKey(KEY_VERSION);
+        }
+        SecretKey envKey = deriveEnvMasterKeyIfConfigured();
+        if (envKey != null) {
+            return envKey;
         }
         KeyGenerator keyGenerator = KeyGenerator.getInstance("AES");
         keyGenerator.init(256);
@@ -95,5 +123,14 @@ public class SecretEncryptionService {
         } catch (FileAlreadyExistsException e) {
             return keyStorageProvider.loadKey(KEY_VERSION);
         }
+    }
+
+    private SecretKey deriveEnvMasterKeyIfConfigured() throws Exception {
+        if (masterKey.isEmpty() || masterKey.startsWith("CHANGE_ME")) {
+            return null;
+        }
+        MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
+        byte[] derived = sha256.digest(("SecureVault:totp-kek:" + masterKey).getBytes(StandardCharsets.UTF_8));
+        return new SecretKeySpec(derived, "AES");
     }
 }

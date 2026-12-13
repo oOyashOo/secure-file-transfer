@@ -2,8 +2,10 @@ package com.yashsomani.secure_file_transfer;
 
 import com.yashsomani.secure_file_transfer.controller.LoginController;
 import com.yashsomani.secure_file_transfer.repository.UserRepository;
+import com.yashsomani.secure_file_transfer.security.FileSystemKeyStorageProvider;
 import com.yashsomani.secure_file_transfer.security.OAuth2LoginSuccessHandler;
 import com.yashsomani.secure_file_transfer.security.UserPrincipal;
+import com.yashsomani.secure_file_transfer.service.AccountSecurityService;
 import com.yashsomani.secure_file_transfer.service.GoogleOAuthService;
 import com.yashsomani.secure_file_transfer.service.SecretEncryptionService;
 import com.yashsomani.secure_file_transfer.service.TotpService;
@@ -71,6 +73,9 @@ class GoogleOAuthSignInTest {
     private SecretEncryptionService secretEncryptionService;
 
     @Autowired
+    private AccountSecurityService accountSecurityService;
+
+    @Autowired
     private TransactionTemplate transactionTemplate;
 
     @PersistenceContext
@@ -103,6 +108,10 @@ class GoogleOAuthSignInTest {
             if (users.isEmpty()) {
                 return;
             }
+            entityManager.createQuery("DELETE FROM TwoFactorRecoveryCode rc WHERE rc.user IN :users")
+                    .setParameter("users", users).executeUpdate();
+            entityManager.createQuery("DELETE FROM AppNotification n WHERE n.recipient IN :users")
+                    .setParameter("users", users).executeUpdate();
             entityManager.createQuery("DELETE FROM UserSession us WHERE us.user IN :users")
                     .setParameter("users", users).executeUpdate();
             entityManager.createQuery("DELETE FROM SecurityActivityLog sl WHERE sl.user IN :users")
@@ -234,6 +243,48 @@ class GoogleOAuthSignInTest {
         oAuth2LoginSuccessHandler.onAuthenticationSuccess(lockedReq, lockedResp, token);
         assertEquals("/login.html?oauthError=account_locked", lockedResp.getRedirectedUrl());
         assertNull(SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    @Test
+    void recoveryCodeAllowsLoginWhenTotpKeyUnavailableAndMasterKeyPersistsAcrossRestarts() throws Exception {
+        // Master key derives deterministic TOTP encryption across ephemeral restarts
+        java.nio.file.Path emptyKeysDir = java.nio.file.Files.createTempDirectory("sv-totp-test-");
+        try {
+            FileSystemKeyStorageProvider emptyProvider = new FileSystemKeyStorageProvider(emptyKeysDir);
+            SecretEncryptionService instanceA = new SecretEncryptionService(emptyProvider, "TestMasterSecret#2026");
+            SecretEncryptionService instanceB = new SecretEncryptionService(emptyProvider, "TestMasterSecret#2026");
+            String cipher = instanceA.encryptSecret("JBSWY3DPEHPK3PXP");
+            assertEquals("JBSWY3DPEHPK3PXP", instanceB.decryptSecret(cipher));
+        } finally {
+            java.nio.file.Files.deleteIfExists(emptyKeysDir);
+        }
+
+        // Recovery code still works cleanly if stored TOTP ciphertext cannot be decrypted
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String email = ("rec_" + suffix + "@svoauth.local").toLowerCase();
+        createdEmails.add(email);
+
+        User user = googleOAuthService.resolveOrProvisionGoogleUser(
+                "sub-rec-" + suffix, email, true, "Recovery User");
+        user.setTwoFactorEnabled(true);
+        user.setTwoFactorSecret("ENC:v1:invalidCorruptedOrLostKeyCiphertext==");
+        userRepository.save(user);
+        List<String> codes = accountSecurityService.generateAndStoreRecoveryCodes(user);
+
+        OAuth2AuthenticationToken token = googleAuthToken("sub-rec-" + suffix, email, true, "Recovery User");
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        MockHttpServletResponse resp = new MockHttpServletResponse();
+        oAuth2LoginSuccessHandler.onAuthenticationSuccess(req, resp, token);
+        assertEquals("/login.html?oauth2fa=1", resp.getRedirectedUrl());
+
+        MockHttpSession session = (MockHttpSession) req.getSession(false);
+        mockMvc.perform(post("/api/auth/login/verify-2fa").session(session).param("otp", "000000"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("recovery codes")));
+
+        mockMvc.perform(post("/api/auth/login/verify-2fa").session(session).param("otp", codes.get(0)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Login successful")));
     }
 
     private OAuth2AuthenticationToken googleAuthToken(

@@ -326,7 +326,12 @@ otpForm.addEventListener("submit", async (event) => {
             setMsg(otpMessage, result, true);
             window.location.href = "/upload.html";
         } else {
-            setMsg(otpMessage, result || "Verification failed.", false);
+            let errText = result || "Verification failed.";
+            try {
+                const parsed = JSON.parse(result);
+                errText = parsed.reason || parsed.message || parsed.detail || errText;
+            } catch (_) {}
+            setMsg(otpMessage, errText, false);
         }
     } catch (_) {
         setMsg(otpMessage, "Unable to connect to server.", false);
