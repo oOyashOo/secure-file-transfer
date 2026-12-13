@@ -28,15 +28,15 @@
 <a href="#mainRegister" class="skip-link">Skip to registration</a>
 
 <div class="auth-split-wrap">
-    <aside class="auth-brand-pane" aria-hidden="true">
-        <a href="/index.html" class="brand" style="margin-bottom:0;">
-            <span class="brand-mark">
+    <aside class="auth-brand-pane">
+        <a href="/index.html" class="brand" style="margin-bottom:0;" aria-label="SecureVault home" title="SecureVault home">
+            <span class="brand-mark" aria-hidden="true">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
             </span>
             <span>Secure<span class="brand-accent">Vault</span></span>
         </a>
 
-        <div class="auth-brand-visual">
+        <div class="auth-brand-visual" aria-hidden="true">
             <span class="badge-pill accent">PROVISION YOUR ENCRYPTED VAULT</span>
             <h2>Start transferring with cryptographic assurance.</h2>
             <p style="color:var(--text-secondary);font-size:13px;line-height:1.65;margin:0 0 18px;">
@@ -49,14 +49,14 @@
             </div>
         </div>
 
-        <p style="margin:0;color:var(--text-muted);font-size:12px;">All passwords hashed server-side via BCrypt</p>
+        <p style="margin:0;color:var(--text-muted);font-size:12px;" aria-hidden="true">All passwords hashed server-side via BCrypt</p>
     </aside>
 
     <main id="mainRegister" class="auth-form-pane">
         <section class="auth-shell">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:18px;">
-                <a href="/index.html" class="brand" style="margin-bottom:0;font-size:18px;">
-                    <span class="brand-mark" style="width:28px;height:28px;">S</span>
+                <a href="/index.html" class="brand" style="margin-bottom:0;font-size:18px;" aria-label="SecureVault home" title="SecureVault home">
+                    <span class="brand-mark" style="width:28px;height:28px;" aria-hidden="true">S</span>
                     <span>Secure<span class="brand-accent">Vault</span></span>
                 </a>
                 <div style="display:flex;align-items:center;gap:8px;">
@@ -69,20 +69,23 @@
             <p class="auth-intro">Set up your private encrypted workspace in seconds.</p>
 
             <form id="registerForm" novalidate>
-                <div class="auth-group float-field">
+                <div class="auth-group float-field" id="regUserWrap">
                     <input type="text" id="username" class="sv-input" placeholder=" " minlength="3" autocomplete="username" required>
                     <label for="username">Username (3-100 chars)</label>
+                    <span class="field-valid-icon" aria-hidden="true"></span>
                 </div>
 
-                <div class="auth-group float-field">
+                <div class="auth-group float-field" id="regEmailWrap">
                     <input type="email" id="email" class="sv-input" placeholder=" " autocomplete="email" required>
                     <label for="email">Email address</label>
+                    <span class="field-valid-icon" aria-hidden="true"></span>
                 </div>
 
                 <div class="auth-group">
-                    <div class="password-field float-field">
+                    <div class="password-field float-field has-toggle" id="regPwWrap">
                         <input type="password" id="password" class="sv-input" placeholder=" " autocomplete="new-password" minlength="8" aria-describedby="pwChecklist" required>
                         <label for="password">Password</label>
+                        <span class="field-valid-icon" aria-hidden="true"></span>
                         <button type="button" class="pw-toggle" id="togglePwBtn" aria-label="Show password" aria-pressed="false">Show</button>
                     </div>
                     <div id="pwStrengthBar" class="pw-strength-bar" aria-hidden="true">
@@ -142,7 +145,38 @@ function updatePasswordChecklist() {
     return metCount === 5;
 }
 
-passwordInput.addEventListener("input", updatePasswordChecklist);
+passwordInput.addEventListener("input", () => {
+    const allOk = updatePasswordChecklist();
+    const wrap = document.getElementById("regPwWrap");
+    if (wrap && window.SVUI) {
+        const val = passwordInput.value;
+        wrap.classList.toggle("is-valid", Boolean(val && allOk));
+        wrap.classList.toggle("is-invalid", Boolean(val && !allOk));
+        const ic = wrap.querySelector(".field-valid-icon");
+        if (ic) ic.innerHTML = allOk ? window.SVUI.icon("check") : "";
+    }
+});
+
+document.getElementById("username").addEventListener("input", (e) => {
+    const v = e.target.value.trim();
+    const wrap = document.getElementById("regUserWrap");
+    if (!wrap || !window.SVUI) return;
+    wrap.classList.toggle("is-valid", v.length >= 3);
+    wrap.classList.toggle("is-invalid", v.length > 0 && v.length < 3);
+    const ic = wrap.querySelector(".field-valid-icon");
+    if (ic) ic.innerHTML = v.length >= 3 ? window.SVUI.icon("check") : "";
+});
+
+document.getElementById("email").addEventListener("input", (e) => {
+    const v = e.target.value.trim();
+    const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+    const wrap = document.getElementById("regEmailWrap");
+    if (!wrap || !window.SVUI) return;
+    wrap.classList.toggle("is-valid", ok);
+    wrap.classList.toggle("is-invalid", v.length > 0 && !ok);
+    const ic = wrap.querySelector(".field-valid-icon");
+    if (ic) ic.innerHTML = ok ? window.SVUI.icon("check") : "";
+});
 
 togglePwBtn.addEventListener("click", () => {
     const show = passwordInput.type === "password";
@@ -176,7 +210,7 @@ registerForm.addEventListener("submit", async (event) => {
         const text = await response.text();
         if (response.ok) {
             setRegMessage(text, true);
-            setTimeout(() => { window.location.href = "/login.html"; }, 750);
+            window.location.href = "/login.html?registered=1";
         } else {
             let msg = text;
             try {

@@ -31,7 +31,7 @@
     <div id="sidebarOverlay" class="sidebar-overlay" aria-hidden="true"></div>
 
     <aside id="appSidebar" class="sidebar" aria-label="Workspace Navigation">
-        <a href="/upload.html#dashboard" class="brand">
+        <a href="/upload.html#dashboard" id="sidebarBrandLink" class="brand" aria-label="SecureVault dashboard" title="SecureVault dashboard">
             <span class="brand-mark" aria-hidden="true">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
             </span>
@@ -167,6 +167,7 @@
             </div>
             <div id="friendsList" class="timeline-list">
                 <div class="skeleton-line"></div>
+                <div class="skeleton-line" style="width:76%;"></div>
             </div>
             <div id="friendsPagination" class="pagination-bar"></div>
         </section>
@@ -265,10 +266,15 @@ function showToast(message, kind = "success") {
     btn.className = "toast-close";
     btn.setAttribute("aria-label", "Dismiss notification");
     btn.innerHTML = "&times;";
-    btn.addEventListener("click", () => toast.remove());
+    let dismiss = () => toast.remove();
     toast.append(span, btn);
     stack.appendChild(toast);
-    setTimeout(() => { if (toast.parentNode) toast.remove(); }, 4500);
+    if (window.SVUI) {
+        window.SVUI.feedback(kind === "error" ? "error" : "success");
+        dismiss = window.SVUI.enhanceToast(toast, 4500);
+    }
+    btn.addEventListener("click", dismiss);
+    setTimeout(dismiss, 4500);
 }
 
 function closeSvModal() {
@@ -529,6 +535,7 @@ async function logoutUser() {
 
 document.getElementById("mobileMenuBtn").addEventListener("click", toggleMobileSidebar);
 document.getElementById("sidebarOverlay").addEventListener("click", closeMobileSidebar);
+document.getElementById("sidebarBrandLink").addEventListener("click", closeMobileSidebar);
 document.getElementById("logoutBtn").addEventListener("click", logoutUser);
 document.getElementById("searchUsersBtn").addEventListener("click", searchUsers);
 document.getElementById("refreshFriendsBtn").addEventListener("click", () => loadAllFriendData(friendsPageState.page));

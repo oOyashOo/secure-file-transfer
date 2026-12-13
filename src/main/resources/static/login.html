@@ -28,15 +28,15 @@
 <a href="#mainAuth" class="skip-link">Skip to sign in</a>
 
 <div class="auth-split-wrap">
-    <aside class="auth-brand-pane" aria-hidden="true">
-        <a href="/index.html" class="brand" style="margin-bottom:0;">
-            <span class="brand-mark">
+    <aside class="auth-brand-pane">
+        <a href="/index.html" class="brand" style="margin-bottom:0;" aria-label="SecureVault home" title="SecureVault home">
+            <span class="brand-mark" aria-hidden="true">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
             </span>
             <span>Secure<span class="brand-accent">Vault</span></span>
         </a>
 
-        <div class="auth-brand-visual">
+        <div class="auth-brand-visual" aria-hidden="true">
             <span class="badge-pill violet">END-TO-END ENVELOPE VAULT</span>
             <h2>Cryptographic privacy without complexity.</h2>
             <p style="color:var(--text-secondary);font-size:13px;line-height:1.65;margin:0 0 18px;">
@@ -49,14 +49,14 @@
             </div>
         </div>
 
-        <p style="margin:0;color:var(--text-muted);font-size:12px;">Zero-plaintext storage &middot; Audited access logs</p>
+        <p style="margin:0;color:var(--text-muted);font-size:12px;" aria-hidden="true">Zero-plaintext storage &middot; Audited access logs</p>
     </aside>
 
     <main id="mainAuth" class="auth-form-pane">
         <section class="auth-shell">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:18px;">
-                <a href="/index.html" class="brand" style="margin-bottom:0;font-size:18px;">
-                    <span class="brand-mark" style="width:28px;height:28px;">S</span>
+                <a href="/index.html" class="brand" style="margin-bottom:0;font-size:18px;" aria-label="SecureVault home" title="SecureVault home">
+                    <span class="brand-mark" style="width:28px;height:28px;" aria-hidden="true">S</span>
                     <span>Secure<span class="brand-accent">Vault</span></span>
                 </a>
                 <div style="display:flex;align-items:center;gap:8px;">
@@ -69,14 +69,16 @@
             <p class="auth-intro" id="authIntro">Sign in to access your encrypted workspace.</p>
 
             <form id="loginForm" novalidate>
-                <div class="auth-group float-field">
+                <div class="auth-group float-field" id="loginEmailWrap">
                     <input type="email" id="email" class="sv-input" placeholder=" " autocomplete="username" required>
                     <label for="email">Email address</label>
+                    <span class="field-valid-icon" aria-hidden="true"></span>
                 </div>
 
-                <div class="auth-group password-field float-field">
+                <div class="auth-group password-field float-field has-toggle" id="loginPwWrap">
                     <input type="password" id="password" class="sv-input" placeholder=" " autocomplete="current-password" required>
                     <label for="password">Password</label>
+                    <span class="field-valid-icon" aria-hidden="true"></span>
                     <button type="button" class="pw-toggle" data-toggle-pw="password" aria-label="Show password" aria-pressed="false">Show</button>
                 </div>
 
@@ -147,7 +149,23 @@ const authIntro = document.getElementById("authIntro");
 function setMsg(el, text, isOk) {
     el.textContent = text || "";
     el.className = "auth-message" + (text ? (isOk ? " success" : " error") : "");
+    if (text && window.SVUI) window.SVUI.feedback(isOk ? "success" : "error");
 }
+
+if (new URLSearchParams(window.location.search).get("registered") === "1") {
+    setMsg(loginMessage, "Account created! Sign in with your new credentials.", true);
+}
+
+document.getElementById("email").addEventListener("input", (e) => {
+    const v = e.target.value.trim();
+    const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+    const wrap = document.getElementById("loginEmailWrap");
+    if (!wrap || !window.SVUI) return;
+    wrap.classList.toggle("is-valid", ok);
+    wrap.classList.toggle("is-invalid", v.length > 0 && !ok);
+    const ic = wrap.querySelector(".field-valid-icon");
+    if (ic) ic.innerHTML = ok ? window.SVUI.icon("check") : "";
+});
 
 function showPanel(panel, title, intro) {
     [loginForm, otpForm, resetRequestForm, resetConfirmForm].forEach((f) => { f.hidden = f !== panel; });
@@ -216,7 +234,7 @@ loginForm.addEventListener("submit", async (event) => {
         const result = await response.text();
         if (response.ok) {
             setMsg(loginMessage, result, true);
-            setTimeout(() => { window.location.href = "/upload.html"; }, 500);
+            window.location.href = "/upload.html";
         } else {
             setMsg(loginMessage, result || "Invalid email or password.", false);
         }
@@ -248,7 +266,7 @@ otpForm.addEventListener("submit", async (event) => {
         const result = await response.text();
         if (response.ok) {
             setMsg(otpMessage, result, true);
-            setTimeout(() => { window.location.href = "/upload.html"; }, 500);
+            window.location.href = "/upload.html";
         } else {
             setMsg(otpMessage, result || "Verification failed.", false);
         }
@@ -311,7 +329,8 @@ resetConfirmForm.addEventListener("submit", async (event) => {
         const data = await res.json();
         setMsg(msg, data.message || data.reason || data.detail || "Unable to reset password.", res.ok);
         if (res.ok) {
-            setTimeout(() => showPanel(loginForm, "Welcome back", "Sign in with your new password."), 900);
+            showPanel(loginForm, "Welcome back", "Sign in with your new password.");
+            setMsg(loginMessage, "Password reset complete! Please sign in.", true);
         }
     } catch (_) {
         setMsg(msg, "Unable to connect to server.", false);

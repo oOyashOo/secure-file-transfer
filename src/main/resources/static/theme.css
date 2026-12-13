@@ -104,6 +104,11 @@
   --noise-opacity: 0.025;
   --qr-surface: #FFFFFF;
   --document-surface: #FFFFFF;
+  --ripple-color: rgba(255, 255, 255, 0.28);
+  --scrollbar-track: #0E1019;
+  --scrollbar-thumb: rgba(124, 92, 255, 0.36);
+  --scrollbar-thumb-hover: rgba(124, 92, 255, 0.62);
+  --shadow-hover: 0 12px 28px rgba(124, 92, 255, 0.34);
 
   /* Font Families */
   --font-display: "Space Grotesk", "Sora", system-ui, -apple-system, sans-serif;
@@ -144,10 +149,13 @@
   --hero-panel-bg: radial-gradient(ellipse at 85% 40%, rgba(124, 92, 255, 0.24), transparent 46%), radial-gradient(ellipse at 20% 90%, rgba(245, 217, 168, 0.10), transparent 40%), var(--bg-glass);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --dur-fast: 160ms;
-  --dur-med: 260ms;
-  --dur-slow: 380ms;
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-instant: 100ms;  /* press, toggle, checkbox */
+  --dur-fast: 180ms;     /* hover, focus, color changes */
+  --dur-base: 240ms;     /* dropdowns, tooltips, toasts, tab switches */
+  --dur-slow: 400ms;     /* scroll reveal, modals, drawers, page transitions */
+  --dur-theme: 350ms;    /* dark/light switch */
+  --stagger: 40ms;       /* max 5 items, then no extra delay */
 }
 
 [data-theme="light"] {
@@ -186,8 +194,8 @@
   --primary-gradient: linear-gradient(135deg, var(--primary) 0%, var(--primary-2) 100%);
   --primary-soft: rgba(109, 74, 255, 0.10);
   --primary-soft-strong: rgba(109, 74, 255, 0.16);
-  --primary-border: rgba(109, 74, 255, 0.30);
-  --primary-glow: rgba(109, 74, 255, 0.25);
+  --primary-border: rgba(88, 54, 224, 0.44);
+  --primary-glow: rgba(109, 74, 255, 0.16);
   --on-primary: #FFFFFF;
 
   --accent-cream: #A8650A;
@@ -247,6 +255,11 @@
   --noise-opacity: 0.014;
   --qr-surface: #FFFFFF;
   --document-surface: #FFFFFF;
+  --ripple-color: rgba(109, 74, 255, 0.20);
+  --scrollbar-track: #ECEAF5;
+  --scrollbar-thumb: rgba(109, 74, 255, 0.28);
+  --scrollbar-thumb-hover: rgba(109, 74, 255, 0.52);
+  --shadow-hover: 0 12px 28px rgba(60, 40, 140, 0.14);
 
   /* Soft Layered Light Elevation */
   --shadow-card: 0 20px 50px rgba(60, 40, 140, 0.12), 0 1px 3px rgba(20, 16, 50, 0.05);
