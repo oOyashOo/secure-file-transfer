@@ -24,13 +24,14 @@
     <link rel="stylesheet" href="/style.css">
     <script src="/ui.js" defer></script>
 </head>
-<body>
+<body class="workspace-page">
 <a href="#mainWorkspace" class="skip-link">Skip to main content</a>
 
 <div class="app-shell">
     <div id="sidebarOverlay" class="sidebar-overlay" aria-hidden="true"></div>
 
     <aside id="appSidebar" class="sidebar" aria-label="Workspace Navigation">
+        <div id="sidebarActivePill" class="sidebar-active-pill" aria-hidden="true"></div>
         <a href="/upload.html#dashboard" id="sidebarBrandLink" class="brand" data-view="dashboard" aria-label="SecureVault dashboard" title="SecureVault dashboard">
             <span class="brand-mark" aria-hidden="true">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
@@ -110,7 +111,7 @@
                         <span class="eyebrow-dot" aria-hidden="true"></span>
                         <span>SECUREVAULT WORKSPACE</span>
                     </div>
-                    <h1 id="pageTitle">Dashboard</h1>
+                    <h1 id="pageTitle" tabindex="-1">Dashboard</h1>
                     <p id="pageSubtitle">Zero-plaintext storage with envelope encryption, versioning, and live telemetry</p>
                 </div>
             </div>
@@ -153,6 +154,7 @@
         </header>
 
         <!-- VIEW: DASHBOARD -->
+        <div id="workspaceOutlet" class="workspace-outlet">
         <section id="view-dashboard" class="view-section active-view">
             <section class="welcome-panel ambient-stage">
                 <div class="ambient-orb orb-violet" aria-hidden="true"></div>
@@ -804,6 +806,7 @@
                 <div id="activeSessionsList" class="timeline-list"></div>
             </section>
         </section>
+        </div>
 
         <footer class="workspace-footer">
             <span>SecureVault Encrypted Transfer Workspace</span>
@@ -997,11 +1000,34 @@ function openCustomModal(title, bodyHtml, sizeClass = "", footerButtons = []) {
     if (window.SVUI) releaseModalTrap = window.SVUI.trapFocus(box);
 }
 
+function positionSidebarPill(targetLink, animate = true) {
+    const sidebar = document.getElementById("appSidebar");
+    const pill = document.getElementById("sidebarActivePill");
+    if (!sidebar || !pill || !targetLink) return;
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const drawerHidden = window.innerWidth < 1024 && !sidebar.classList.contains("open");
+    const skipAnim = !animate || reduced || drawerHidden || !sidebar.classList.contains("pill-ready");
+
+    const topY = targetLink.offsetTop;
+    const h = targetLink.offsetHeight || 44;
+    if (skipAnim) sidebar.classList.add("pill-no-anim");
+    pill.style.height = h + "px";
+    pill.style.transform = `translate3d(0, ${topY}px, 0)`;
+    if (skipAnim) {
+        void pill.offsetWidth;
+        sidebar.classList.add("pill-ready");
+        sidebar.classList.remove("pill-no-anim");
+    }
+}
+
 function openMobileSidebar() {
-    document.getElementById("appSidebar").classList.add("open");
+    const sidebar = document.getElementById("appSidebar");
+    sidebar.classList.add("open");
     document.getElementById("sidebarOverlay").classList.add("open");
     document.getElementById("mobileMenuBtn").setAttribute("aria-expanded", "true");
     document.body.classList.add("drawer-open");
+    const active = sidebar.querySelector(".nav-link.active");
+    if (active) positionSidebarPill(active, false);
 }
 
 function closeMobileSidebar() {
@@ -1058,22 +1084,12 @@ async function apiJson(url, options = {}) {
     return data;
 }
 
-function openView(viewName, updateHash = true) {
-    if (!VIEW_METADATA[viewName]) viewName = "dashboard";
-    document.querySelectorAll(".view-section").forEach((s) => s.classList.remove("active-view"));
-    document.querySelectorAll(".nav-link[data-view]").forEach((a) => {
-        const isTarget = a.dataset.view === viewName;
-        a.classList.toggle("active", isTarget);
-        if (isTarget) a.setAttribute("aria-current", "page");
-        else a.removeAttribute("aria-current");
-    });
-    document.getElementById("view-" + viewName).classList.add("active-view");
-    document.getElementById("pageTitle").textContent = VIEW_METADATA[viewName].title;
-    document.getElementById("pageSubtitle").textContent = VIEW_METADATA[viewName].subtitle;
-    document.getElementById("topbarSendBtn").hidden = viewName === "upload";
-    if (updateHash) window.history.replaceState(null, "", "#" + viewName);
-    closeMobileSidebar();
+let activeViewName = "dashboard";
+let viewTransitionSeq = 0;
+let activeExitCleanup = null;
+const viewScrollCache = {};
 
+function triggerViewLoader(viewName) {
     if (viewName === "dashboard") loadDashboard();
     else if (viewName === "my-files") { loadFolders(); loadMyFiles(0); }
     else if (viewName === "shared-with-me") loadSharedWithMe();
@@ -1083,6 +1099,133 @@ function openView(viewName, updateHash = true) {
     else if (viewName === "security") loadSecurityCenter();
     else if (viewName === "notifications") loadNotificationsCenter(0);
     else if (viewName === "settings") loadSettingsView();
+}
+
+function prepareMorphBlocks(sectionEl) {
+    if (!sectionEl) return;
+    let idx = 0;
+    Array.from(sectionEl.children).forEach((child) => {
+        if (child.hidden || child.hasAttribute("hidden")) return;
+        child.classList.add("morph-block");
+        child.style.setProperty("--morph-i", String(Math.min(idx, 4)));
+        idx++;
+        if (child.classList.contains("reveal")) {
+            child.classList.add("revealed", "reveal-settled");
+        }
+        child.querySelectorAll(".reveal").forEach((r) => {
+            r.classList.add("revealed", "reveal-settled");
+        });
+    });
+}
+
+function openView(viewName, updateHash = true, options = {}) {
+    if (!VIEW_METADATA[viewName]) viewName = "dashboard";
+    const { immediate = false, fromHistory = false, focusHeading = !immediate } = options;
+    const seq = ++viewTransitionSeq;
+
+    if (activeExitCleanup) {
+        activeExitCleanup();
+        activeExitCleanup = null;
+    }
+
+    const prevView = activeViewName;
+    const currentlyShown = document.querySelector(".view-section.active-view");
+    const prevSection = currentlyShown || document.getElementById("view-" + prevView);
+    const nextSection = document.getElementById("view-" + viewName);
+    const drawerWasOpen = document.getElementById("appSidebar").classList.contains("open");
+
+    if (!immediate && prevSection) {
+        viewScrollCache[prevView] = window.scrollY || 0;
+    }
+
+    // Cancel any in-flight view transition cleanly so rapid clicks never stick or double-fade
+    document.querySelectorAll(".view-section").forEach((s) => {
+        s.classList.remove("view-exiting", "view-entering");
+        if (s !== prevSection && s !== nextSection) s.classList.remove("active-view");
+    });
+
+    activeViewName = viewName;
+    let targetNavLink = null;
+    document.querySelectorAll(".nav-link[data-view]").forEach((a) => {
+        const isTarget = a.dataset.view === viewName;
+        a.classList.toggle("active", isTarget);
+        if (isTarget) {
+            a.setAttribute("aria-current", "page");
+            targetNavLink = a;
+        } else {
+            a.removeAttribute("aria-current");
+        }
+    });
+
+    const pillAnimate = !immediate && !drawerWasOpen;
+    if (targetNavLink) positionSidebarPill(targetNavLink, pillAnimate);
+
+    document.getElementById("pageTitle").textContent = VIEW_METADATA[viewName].title;
+    document.getElementById("pageSubtitle").textContent = VIEW_METADATA[viewName].subtitle;
+    document.getElementById("topbarSendBtn").hidden = viewName === "upload";
+    if (updateHash && !fromHistory) {
+        const targetHash = "#" + viewName;
+        if (window.location.hash !== targetHash) {
+            window.history.pushState({ view: viewName }, "", targetHash);
+        }
+    }
+    closeMobileSidebar();
+
+    // Start fetching view data immediately (never wait for data before transition)
+    triggerViewLoader(viewName);
+
+    const finishEnter = () => {
+        if (seq !== viewTransitionSeq || !nextSection) return;
+        document.querySelectorAll(".view-section").forEach((s) => {
+            if (s !== nextSection) s.classList.remove("active-view", "view-exiting", "view-entering");
+        });
+
+        if (!fromHistory && !immediate) {
+            window.scrollTo({ top: 0, behavior: "auto" });
+        } else if (fromHistory) {
+            window.scrollTo({ top: viewScrollCache[viewName] ?? 0, behavior: "auto" });
+        }
+
+        if (immediate) {
+            nextSection.classList.add("active-view");
+            nextSection.querySelectorAll(".reveal").forEach((r) => r.classList.add("revealed", "reveal-settled"));
+        } else {
+            prepareMorphBlocks(nextSection);
+            nextSection.classList.add("active-view", "view-entering");
+            const anims = [];
+            if (typeof nextSection.getAnimations === "function") {
+                anims.push(...nextSection.getAnimations());
+                nextSection.querySelectorAll(".morph-block").forEach((b) => anims.push(...b.getAnimations()));
+            }
+            Promise.allSettled(anims.map((a) => a.finished)).then(() => {
+                if (seq === viewTransitionSeq) nextSection.classList.remove("view-entering");
+            });
+        }
+
+        if (focusHeading) {
+            document.getElementById("pageTitle")?.focus({ preventScroll: true });
+        }
+        if (window.SVUI?.scroll?.refreshBounds) window.SVUI.scroll.refreshBounds();
+    };
+
+    if (immediate || !prevSection || prevSection === nextSection || !prevSection.classList.contains("active-view")) {
+        finishEnter();
+        return;
+    }
+
+    prevSection.classList.add("view-exiting");
+    const onExitDone = (e) => {
+        if (e && e.target !== prevSection) return;
+        prevSection.removeEventListener("animationend", onExitDone);
+        activeExitCleanup = null;
+        prevSection.classList.remove("active-view", "view-exiting");
+        finishEnter();
+    };
+    activeExitCleanup = () => {
+        prevSection.removeEventListener("animationend", onExitDone);
+        prevSection.classList.remove("active-view", "view-exiting");
+    };
+    prevSection.addEventListener("animationend", onExitDone);
 }
 
 async function loadCurrentUser() {
@@ -2926,16 +3069,38 @@ document.querySelectorAll(".nav-link[data-view], .brand[data-view]").forEach((a)
         const alreadyDashboard = targetView === "dashboard" && document.getElementById("view-dashboard")?.classList.contains("active-view");
         if (a.classList.contains("brand") && alreadyDashboard) {
             closeMobileSidebar();
-            window.scrollTo({
-                top: 0,
-                behavior: window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
-            });
+            window.scrollTo({ top: 0, behavior: "auto" });
+            document.getElementById("pageTitle")?.focus({ preventScroll: true });
             return;
         }
         openView(targetView);
-        window.scrollTo({ top: 0, behavior: "auto" });
     });
 });
+
+document.querySelector('#appSidebar a.nav-link[href="/friends.html"]')?.addEventListener("click", () => {
+    closeMobileSidebar();
+});
+
+window.addEventListener("popstate", () => {
+    const hashRaw = (window.location.hash || "#dashboard").replace(/^#/, "");
+    const [viewPart] = hashRaw.split("?");
+    openView(VIEW_METADATA[viewPart] ? viewPart : "dashboard", false, { fromHistory: true });
+});
+
+(function syncInitialWorkspacePill() {
+    const hashRaw = (window.location.hash || "#dashboard").replace(/^#/, "");
+    const [viewPart] = hashRaw.split("?");
+    const initialView = VIEW_METADATA[viewPart] ? viewPart : "dashboard";
+    activeViewName = initialView;
+    let initialLink = null;
+    document.querySelectorAll(".nav-link[data-view]").forEach((a) => {
+        const isTarget = a.dataset.view === initialView;
+        a.classList.toggle("active", isTarget);
+        if (isTarget) initialLink = a;
+    });
+    document.querySelectorAll(".view-section").forEach((s) => s.classList.toggle("active-view", s.id === "view-" + initialView));
+    if (initialLink) positionSidebarPill(initialLink, false);
+})();
 
 (async function initWorkspace() {
     const ok = await loadCurrentUser();
@@ -2952,7 +3117,9 @@ document.querySelectorAll(".nav-link[data-view], .brand[data-view]").forEach((a)
         setShareComposerMode("direct");
         document.getElementById("shareRecipientsInput").value = shareWith;
     }
-    openView(VIEW_METADATA[viewPart] ? viewPart : "dashboard", false);
+    const targetView = VIEW_METADATA[viewPart] ? viewPart : "dashboard";
+    const fromWorkspaceDoc = document.referrer && new URL(document.referrer).pathname.endsWith("/friends.html");
+    openView(targetView, false, { immediate: true, focusHeading: Boolean(fromWorkspaceDoc) });
 })();
 </script>
 </body>

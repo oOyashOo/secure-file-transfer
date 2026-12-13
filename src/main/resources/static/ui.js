@@ -278,6 +278,7 @@
       document.body.classList.remove("sv-page-leaving");
     });
 
+    if (document.body.classList.contains("workspace-page")) return;
     if (prefersReducedMotion()) return;
     document.addEventListener("click", (e) => {
       const a = e.target.closest("a[href]");

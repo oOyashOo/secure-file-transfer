@@ -51,6 +51,10 @@ html {
   pointer-events: none;
 }
 
+@view-transition {
+  navigation: auto;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -67,8 +71,11 @@ body {
   font-size: var(--text-body);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
-  animation: svPageEnter var(--dur-base) var(--ease-out);
   transition: opacity var(--dur-instant) var(--ease-out), transform var(--dur-instant) var(--ease-out);
+}
+
+body:not(.workspace-page) {
+  animation: svPageEnter var(--dur-base) var(--ease-out);
 }
 
 @keyframes svPageEnter {
@@ -1391,6 +1398,44 @@ body.tab-hidden .btn-primary::before {
   box-shadow: inset 3px 0 var(--primary);
 }
 
+/* Shared gliding sidebar active pill for Sidebar Morph */
+.sidebar-active-pill {
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  height: 44px;
+  border-radius: var(--radius-control);
+  background: var(--nav-active-bg);
+  border: 1px solid var(--primary-border);
+  box-shadow: inset 3px 0 var(--primary);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transform: translate3d(0, 0, 0);
+  transition: transform 240ms var(--ease-out), opacity var(--dur-instant) var(--ease-out);
+  will-change: transform;
+}
+
+.sidebar.pill-ready .sidebar-active-pill {
+  opacity: 1;
+}
+
+.sidebar.pill-no-anim .sidebar-active-pill {
+  transition: none !important;
+}
+
+.sidebar .nav-link {
+  z-index: 1;
+}
+
+.sidebar.pill-ready .nav-link.active,
+.sidebar.pill-ready .nav-link.active:hover {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
 .nav-badge {
   margin-left: auto;
   min-width: 20px;
@@ -1707,20 +1752,106 @@ body.tab-hidden .btn-primary::before {
   font-size: var(--text-xs);
 }
 
-/* ===== Views, Stats, Grids ===== */
+/* ===== Views, Stats, Grids & Sidebar Morph Content Transition ===== */
+h1[tabindex="-1"]:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.workspace-outlet {
+  position: relative;
+  min-width: 0;
+}
+
 .view-section {
   display: none;
   min-width: 0;
-  animation: viewIn var(--dur-base) var(--ease-out) both;
 }
 
 .view-section.active-view {
   display: block;
 }
 
-@keyframes viewIn {
-  from { opacity: 0; transform: translateY(8px); }
+.view-section.view-exiting {
+  display: block;
+  pointer-events: none;
+  animation: svMorphExit 120ms ease-in both;
+}
+
+.view-section.view-entering,
+.workspace-outlet.workspace-enter {
+  animation: svMorphEnter 260ms var(--ease-out) both;
+}
+
+.view-section.view-entering > .morph-block,
+.workspace-outlet.workspace-enter > .morph-block {
+  animation: svMorphBlockIn 320ms var(--ease-out) both;
+  animation-delay: calc(min(var(--morph-i, 0), 4) * 40ms);
+}
+
+@keyframes svMorphExit {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-6px); }
+}
+
+@keyframes svMorphEnter {
+  from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes svMorphBlockIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Cross-document View Transitions for /upload.html <-> /friends.html */
+.workspace-page .sidebar {
+  view-transition-name: sidebar;
+}
+
+.workspace-page .topbar {
+  view-transition-name: header;
+}
+
+.workspace-page .sidebar-active-pill {
+  view-transition-name: sidebar-pill;
+}
+
+.workspace-page .workspace-outlet {
+  view-transition-name: page;
+}
+
+@media (max-width: 1023px) {
+  .workspace-page .sidebar-active-pill {
+    view-transition-name: none;
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-old(sidebar),
+::view-transition-new(sidebar),
+::view-transition-old(header),
+::view-transition-new(header) {
+  animation: none;
+}
+
+::view-transition-group(sidebar),
+::view-transition-group(header) {
+  animation: none;
+}
+
+::view-transition-group(sidebar-pill) {
+  animation-duration: 240ms;
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(page) {
+  animation: svMorphExit 120ms ease-in both;
+}
+
+::view-transition-new(page) {
+  animation: svMorphEnter 260ms var(--ease-out) both;
 }
 
 .welcome-panel {
@@ -3797,4 +3928,38 @@ html.theme-transitioning .sv-textarea {
     transform: none !important;
     transition: none !important;
   }
+  .sidebar-active-pill {
+    transition: none !important;
+  }
+  .view-section.view-exiting {
+    animation: svMorphFadeOut 100ms linear both !important;
+  }
+  .view-section.view-entering,
+  .workspace-outlet.workspace-enter {
+    animation: svMorphFadeIn 100ms linear both !important;
+  }
+  .view-section.view-entering > .morph-block,
+  .workspace-outlet.workspace-enter > .morph-block {
+    animation: none !important;
+    animation-delay: 0ms !important;
+  }
+  ::view-transition-group(sidebar-pill) {
+    animation-duration: 1ms !important;
+  }
+  ::view-transition-old(page) {
+    animation: svMorphFadeOut 100ms linear both !important;
+  }
+  ::view-transition-new(page) {
+    animation: svMorphFadeIn 100ms linear both !important;
+  }
+}
+
+@keyframes svMorphFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes svMorphFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
